@@ -91,9 +91,9 @@ Download the Builder for your platform from **[GitHub Releases](https://github.c
 
 | Computer | Steps |
 |---|---|
-| Apple Silicon Mac, macOS 14.4+ | Extract `PS5OrbitalsBuilder-v0.2.5-macos-arm64.zip` (when available, or build from source via `python3 scripts/make_macos_release.py`), move **PS5 Orbitals Builder.app** to Applications, and double-click it. Python and Qt are included. The macOS app is ad-hoc signed, so Gatekeeper may require allowing it locally. |
-| Windows x64 | Right-click `PS5OrbitalsBuilder-v0.2.5-windows-x64.zip` and choose **Extract All**. Open the extracted folder and double-click **PS5 Orbitals Builder.exe**. Keep the executable, `runtime`, and `project` together. Python and Qt are included. |
-| Linux x86-64 | Install Python 3, PyQt6, and Pillow. Open a terminal in the download folder, run `chmod +x PS5OrbitalsBuilder-v0.2.5-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.2.5-linux-x64.AppImage`. |
+| Apple Silicon Mac, macOS 14.4+ | Extract `PS5OrbitalsBuilder-v0.2.6-macos-arm64.zip` (when available, or build from source via `python3 scripts/make_macos_release.py`), move **PS5 Orbitals Builder.app** to Applications, and double-click it. Python and Qt are included. The macOS app is ad-hoc signed, so Gatekeeper may require allowing it locally. |
+| Windows x64 | Right-click `PS5OrbitalsBuilder-v0.2.6-windows-x64.zip` and choose **Extract All**. Open the extracted folder and double-click **PS5 Orbitals Builder.exe**. Keep the executable, `runtime`, and `project` together. Python and Qt are included. |
+| Linux x86-64 | Install Python 3, PyQt6, and Pillow. Open a terminal in the download folder, run `chmod +x PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`. |
 
 You can open the desktop app, review settings, and run **Verify Kit** before connecting a PS5. Linux x86-64 is the documented host for a full title build. A Linux SDK contains Linux executables. If that is the kit you have, run the Linux build instructions on a Linux x86-64 system. Full title builds on native macOS and Windows are unverified.
 
@@ -110,7 +110,7 @@ You can open the desktop app, review settings, and run **Verify Kit** before con
 
 The archive includes Python/Qt for Windows, a prepared Linux filesystem, Python/Pillow/Zstandard, GCC/G++, Vulkan headers, glslang, SPIR-V tools, .NET 10 and a Linux PS5 SDK. Once WSL2 is operational, the intended build path does not need separate SDK or Linux package downloads. A machine without the Windows WSL engine must enable/install WSL2 first (administrator approval, internet for OS installation and reboot may be required); see [Microsoft's WSL installation guide](https://learn.microsoft.com/windows/wsl/install). Automatic OS feature installation is not included. Do not unregister unrelated WSL distributions to troubleshoot.
 
-**Windows WSL2 Auto-Setup (`v0.2.4+`):** When using the standard `PS5OrbitalsBuilder-v0.2.5-windows-x64.zip` release (without an embedded offline rootfs), clicking **Verify Kit** on first launch automatically downloads the official Ubuntu 24.04 WSL2 base image (SHA-256 verified), provisions the isolated `OrbitalsBuilder-v2` distro with all Linux build dependencies, and downloads/verifies `ps5-kit-v1.tar.zst` from this repository — no personal WSL distros are touched. To package a 100% offline Windows ZIP with the rootfs embedded ahead of time, follow [docs/windows-offline-release.md](docs/windows-offline-release.md).
+**Windows WSL2 Auto-Setup (`v0.2.4+`):** When using the standard `PS5OrbitalsBuilder-v0.2.6-windows-x64.zip` release (without an embedded offline rootfs), clicking **Verify Kit** on first launch automatically downloads the official Ubuntu 24.04 WSL2 base image (SHA-256 verified), provisions the isolated `OrbitalsBuilder-v2` distro with all Linux build dependencies, and downloads/verifies `ps5-kit-v1.tar.zst` from this repository — no personal WSL distros are touched. To package a 100% offline Windows ZIP with the rootfs embedded ahead of time, follow [docs/windows-offline-release.md](docs/windows-offline-release.md).
 
 ### 2. Choose your game input
 
@@ -175,7 +175,7 @@ Choose whichever method matches how you run the Builder:
 - **Desktop Builder GUI (easiest):** Open **1. Build & Shaders** → **PS5 homebrew SDK folder** → click **Browse** → select `~/ps5-kit` (the folder containing `kit/` and `tools/`). The Builder remembers this path automatically.
 - **Linux AppImage via environment variable:**
   ```bash
-  ORBITALS_PS5_SDK_SRC=~/ps5-kit ./PS5OrbitalsBuilder-v0.2.5-linux-x64.AppImage
+  ORBITALS_PS5_SDK_SRC=~/ps5-kit ./PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage
   ```
 - **From a Git source checkout (symlink + full verification):**
   ```bash
@@ -254,7 +254,7 @@ pipeline is currently tested on Linux x86-64.
 
 ```bash
 # Check environment readiness
-./out/PS5OrbitalsBuilder-v0.2.5-linux-x64.AppImage --check --lang en
+./out/PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage --check --lang en
 
 # Full build from scratch + offline shader pre-translation + .ffpkg packaging
 python3 -m builder.cli --build \

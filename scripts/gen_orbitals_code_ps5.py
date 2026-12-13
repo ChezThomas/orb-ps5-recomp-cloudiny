@@ -11,6 +11,7 @@ import argparse
 import array
 import bisect
 import concurrent.futures
+import gc
 import hashlib
 import json
 import os
@@ -588,6 +589,25 @@ def stage_ps5_module_c(build_dir: Path, game_data: Path) -> tuple[Path, Path]:
     return mod_out, ent_bin
 
 
+def _cap_jobs_for_memory(
+    requested_jobs: int,
+    meminfo_path: Path = Path("/proc/meminfo"),
+) -> tuple[int, float | None]:
+    """Limit parallel Clang jobs on low-RAM hosts (e.g. default 8 GiB WSL2 VMs) to prevent SIGKILL OOM."""
+    requested = max(1, int(requested_jobs))
+    try:
+        text = meminfo_path.read_text(encoding="ascii", errors="ignore")
+    except OSError:
+        return requested, None
+    m = re.search(r"^MemTotal:\s+(\d+)\s+kB", text, re.MULTILINE)
+    if not m:
+        return requested, None
+    mem_gib = int(m.group(1)) / (1024.0 * 1024.0)
+    # Each -O2/-O3 AVX2 Clang worker peaks at ~1.5-2.5 GiB on large UE5 chunks.
+    safe_max = max(1, int(mem_gib // 2.5))
+    return min(requested, safe_max), mem_gib
+
+
 def compile_code_archive(
     upstream: Path,
     build_dir: Path,
@@ -729,9 +749,23 @@ def compile_code_archive(
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             tmp_obj.unlink(missing_ok=True)
+            if res.returncode in (-9, 137):
+                return obj, (
+                    f"{src.name}: killed by OS out-of-memory killer (SIGKILL / exit {res.returncode}). "
+                    "Lower --jobs or increase WSL2 memory/swap in %USERPROFILE%\\.wslconfig."
+                )
             return obj, f"{src.name}:\n{(res.stdout + res.stderr)[-2000:]}"
         tmp_obj.replace(obj)
         return obj, None
+
+    eff_jobs, mem_gib = _cap_jobs_for_memory(jobs)
+    if eff_jobs < jobs and mem_gib is not None:
+        print(
+            f"[cc] Limiting parallel clang jobs from {jobs} -> {eff_jobs} "
+            f"for {mem_gib:.1f} GiB RAM (avoids WSL2/Linux OOM)",
+            flush=True,
+        )
+    jobs = eff_jobs
 
     objs: list[Path] = []
     print(f"[cc] Cross-compiling {total} generated C files for PS5 (-O{opt}, identity cpu.h, no unwind, jobs={jobs})...")
@@ -792,6 +826,7 @@ def main(argv: list[str] | None = None) -> int:
         hints_file=args.hints,
         discover=not args.no_discover,
     )
+    gc.collect()
     compile_code_archive(
         args.upstream.resolve(),
         build_dir,

@@ -137,3 +137,29 @@ def test_bundled_sdk_returns_cached_without_archive(tmp_path, monkeypatch):
     cached = tmp_path / 'orbitals-builder' / bsdk.DIGEST
     cached.mkdir(parents=True)
     assert bsdk.installed_sdk() == cached
+
+
+@pytest.mark.parametrize('gib,requested,expected', [
+    (4, 8, 1),
+    (8, 8, 3),
+    (12, 8, 4),
+    (16, 8, 6),
+    (32, 8, 8),
+    (8, 2, 2),
+])
+def test_cap_jobs_for_memory_limits_parallel_clang(tmp_path, gib, requested, expected):
+    from scripts.gen_orbitals_code_ps5 import _cap_jobs_for_memory
+
+    meminfo = tmp_path / 'meminfo'
+    meminfo.write_text(f'MemTotal:       {gib * 1024 * 1024} kB\n', encoding='ascii')
+    eff, reported_gib = _cap_jobs_for_memory(requested, meminfo)
+    assert eff == expected
+    assert reported_gib == pytest.approx(float(gib), abs=0.05)
+
+
+def test_cap_jobs_for_memory_missing_file_keeps_requested(tmp_path):
+    from scripts.gen_orbitals_code_ps5 import _cap_jobs_for_memory
+
+    eff, reported_gib = _cap_jobs_for_memory(6, tmp_path / 'does-not-exist')
+    assert eff == 6
+    assert reported_gib is None

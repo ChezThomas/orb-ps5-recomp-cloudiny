@@ -323,27 +323,36 @@ def run_full_build(
     title_dir.mkdir(parents=True, exist_ok=True)
 
     emit(15, "[2/7] Recompiling AArch64 -> C & cross-compiling (-Os + AOT auto-discovery)...")
-    subprocess.run(
-        [
-            sys.executable,
-            str(PROJECT_ROOT / "scripts" / "gen_orbitals_code_ps5.py"),
-            "--upstream",
-            str(upstream_root),
-            "--game-data",
-            str(resolved_game),
-            "--gen-dir",
-            str(work_root / "game_gen_ps5"),
-            "--obj-dir",
-            str(work_root / "game_obj_ps5"),
-            "--sdk",
-            str(sdk_dir),
-            "-O",
-            "s",
-            "--jobs",
-            str(jobs),
-        ],
-        check=True,
-    )
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                str(PROJECT_ROOT / "scripts" / "gen_orbitals_code_ps5.py"),
+                "--upstream",
+                str(upstream_root),
+                "--game-data",
+                str(resolved_game),
+                "--gen-dir",
+                str(work_root / "game_gen_ps5"),
+                "--obj-dir",
+                str(work_root / "game_obj_ps5"),
+                "--sdk",
+                str(sdk_dir),
+                "-O",
+                "s",
+                "--jobs",
+                str(jobs),
+            ],
+            check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode in (-9, 137):
+            raise RuntimeError(
+                "Code generation / cross-compilation was terminated by the Linux out-of-memory killer (SIGKILL). "
+                "On Windows WSL2, increase VM memory/swap in %USERPROFILE%\\.wslconfig "
+                "(e.g. [wsl2]\\nmemory=12GB\\nswap=8GB), run 'wsl --shutdown', and click Build PS5 again to resume."
+            ) from exc
+        raise
     emit(45, "[3/7] Building PS5 NVN2 Vulkan backend (libnvn_ps5.a)...")
     subprocess.run(
         [

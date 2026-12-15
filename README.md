@@ -91,26 +91,20 @@ Download the Builder for your platform from **[GitHub Releases](https://github.c
 
 | Computer | Steps |
 |---|---|
-| Apple Silicon Mac, macOS 14.4+ | Extract `PS5OrbitalsBuilder-v0.2.6-macos-arm64.zip` (when available, or build from source via `python3 scripts/make_macos_release.py`), move **PS5 Orbitals Builder.app** to Applications, and double-click it. Python and Qt are included. The macOS app is ad-hoc signed, so Gatekeeper may require allowing it locally. |
-| Windows x64 | Right-click `PS5OrbitalsBuilder-v0.2.6-windows-x64.zip` and choose **Extract All**. Open the extracted folder and double-click **PS5 Orbitals Builder.exe**. Keep the executable, `runtime`, and `project` together. Python and Qt are included. |
-| Linux x86-64 | Install Python 3, PyQt6, and Pillow. Open a terminal in the download folder, run `chmod +x PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`. |
+| **Windows 10 / 11 (x64)** | Use the universal offline hub **[`Cloudiny/ps5-recomp-windows`](https://github.com/Cloudiny/ps5-recomp-windows)** (`PS5RecompHub`). Install it once (includes the shared `PS5RecompHub-v2` WSL2 distro + `ps5-kit-v1` + embedded Python/PyQt6), select **`PPSA99201` — Orbitals**, and click **Launch →**. It automatically downloads and SHA-256-verifies this repository's `.AppImage` and opens the native Builder GUI. |
+| **Linux x86-64** | Download `PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage` directly from **[GitHub Releases](https://github.com/Cloudiny/orb-ps5-recomp/releases)** (or launch it via `PS5RecompHub`). Install Python 3, PyQt6, and Pillow, run `chmod +x PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.2.6-linux-x64.AppImage`. |
+| **Apple Silicon Mac (macOS 14.4+)** | Build from source via `python3 scripts/make_macos_release.py`, move **PS5 Orbitals Builder.app** to Applications, and double-click it. The macOS app is ad-hoc signed, so Gatekeeper may require allowing it locally. |
 
-You can open the desktop app, review settings, and run **Verify Kit** before connecting a PS5. Linux x86-64 is the documented host for a full title build. A Linux SDK contains Linux executables. If that is the kit you have, run the Linux build instructions on a Linux x86-64 system. Full title builds on native macOS and Windows are unverified.
+*(Per-game Windows builder ZIPs are deprecated in favor of the single shared **[`Cloudiny/ps5-recomp-windows`](https://github.com/Cloudiny/ps5-recomp-windows)** hub so every `.AppImage` release automatically works on both Linux and Windows 10/11.)*
 
-#### Windows offline preview: quick start
+#### Windows 10 / 11 Quick Start (via `PS5RecompHub`)
 
-**Requires:** x64 Windows 10/11 with working WSL2, hardware virtualization enabled, and a local writable drive (NTFS recommended). Allow at least 60 GiB of free space for the input, intermediate files, SDK and final package; actual usage varies. The private WSL filesystem is stored under `%LOCALAPPDATA%/OrbitalsBuilder/WSL` unless configured otherwise, so allow free space there as well.
+**Requires:** x64 Windows 10/11 with working WSL2 and hardware virtualization enabled (see [Microsoft's WSL installation guide](https://learn.microsoft.com/windows/wsl/install)).
 
-1. Extract the **entire** Windows offline ZIP. Keep `PS5 Orbitals Builder.exe`, `project/` and `runtime/` together. Do not launch the EXE from inside the ZIP.
-2. Launch **PS5 Orbitals Builder.exe**. Leave the SDK field empty to use the included Linux SDK. Select a writable output folder.
-3. Click **Verify Kit**. The first verification imports the bundled Linux filesystem into a private WSL2 distribution named `OrbitalsBuilder-v2`, checks dependencies, and verifies/extracts the SDK. It may take some time. No personal Ubuntu, Docker or Podman distribution is selected or altered. Later starts reuse the private environment. Previous private Builder distributions are preserved. The bundled environment includes Khronos Vulkan Headers v1.4.321 and all required Linux build dependencies.
-4. Choose your decrypted `.nup` or extracted game folder, cover and transparent logo. **Apply Artwork** runs asynchronously using the private Linux native BC7 encoder. Select resolution and other presets; click **Build PS5**.
-5. Follow the Activity log, estimated overall bar, current-operation bar, elapsed time and last-output indicator. Extraction and compilation use measured counters; phases with unknown totals are indeterminate. Use **Interrupt build** to keep reusable work or discard Builder-owned incomplete files. To resume, use the same inputs/settings/output and click **Build PS5** again. Some incomplete phases restart; an existing completed `.ffpkg` is protected from cancellation cleanup.
-6. After a successful build, use the resulting `PPSA99201.ffpkg` with the compatible mount software on your PS5, or deploy through the Builder. Keep personal game files and packages private.
-
-The archive includes Python/Qt for Windows, a prepared Linux filesystem, Python/Pillow/Zstandard, GCC/G++, Vulkan headers, glslang, SPIR-V tools, .NET 10 and a Linux PS5 SDK. Once WSL2 is operational, the intended build path does not need separate SDK or Linux package downloads. A machine without the Windows WSL engine must enable/install WSL2 first (administrator approval, internet for OS installation and reboot may be required); see [Microsoft's WSL installation guide](https://learn.microsoft.com/windows/wsl/install). Automatic OS feature installation is not included. Do not unregister unrelated WSL distributions to troubleshoot.
-
-**Windows WSL2 Auto-Setup (`v0.2.4+`):** When using the standard `PS5OrbitalsBuilder-v0.2.6-windows-x64.zip` release (without an embedded offline rootfs), clicking **Verify Kit** on first launch automatically downloads the official Ubuntu 24.04 WSL2 base image (SHA-256 verified), provisions the isolated `OrbitalsBuilder-v2` distro with all Linux build dependencies, and downloads/verifies `ps5-kit-v1.tar.zst` from this repository — no personal WSL distros are touched. To package a 100% offline Windows ZIP with the rootfs embedded ahead of time, follow [docs/windows-offline-release.md](docs/windows-offline-release.md).
+1. Download and extract **[`PS5RecompHub` (`Cloudiny/ps5-recomp-windows`)](https://github.com/Cloudiny/ps5-recomp-windows/releases)** once. It bundles the shared `PS5RecompHub-v2` Ubuntu 24.04 WSL2 distro (with GCC/G++, Vulkan headers, `glslang`, `spirv-tools`, `zstd`, `.NET 10`) and the verified open-source `ps5-kit-v1` SDK — never altering personal Ubuntu, Docker, or Podman distributions.
+2. Launch **PS5RecompHub.exe**, select **`PPSA99201` — Orbitals**, and click **Launch →**. The hub automatically downloads and SHA-256-verifies this repo's latest `.AppImage` and opens the PS5 Orbitals Builder GUI.
+3. Choose your decrypted `.nup` or extracted game folder, cover and transparent logo, select resolution/presets, and click **Build PS5** (or **Build + Deploy to PS5**).
+4. After a successful build, mount the resulting `PPSA99201.ffpkg` with ShadowMountPlus on your PS5, or deploy directly via FTP through the Builder. Keep personal game files and packages private.
 
 ### 2. Choose your game input
 
@@ -126,9 +120,7 @@ Keep keys, game files and resulting game packages on your own system.
 
 ### 3. Install & Configure the PS5 Homebrew SDK (`ps5-kit`)
 
-Users of the new Windows offline package can leave the SDK field
-empty and click **Verify Kit**. The private WSL2 environment
-provides the bundled SDK and Linux build dependencies.
+Users running on **Windows 10/11 via [`PS5RecompHub`](https://github.com/Cloudiny/ps5-recomp-windows)** already have `ps5-kit-v1` and all Linux build dependencies pre-configured inside `PS5RecompHub-v2` — leave the SDK field empty.
 
 The manual instructions below remain applicable to native Linux
 builds and separately configured SDK installations.
@@ -220,13 +212,13 @@ Choose whichever method matches how you run the Builder:
 
 ### Package the Builder from source
 
-Run the command for your target from the repository root. Packaging does not require game files or keys. The Windows offline package additionally requires a prepared WSL2 filesystem and a verified redistributable SDK archive. Each command writes its release file under `out/`.
+Run the command for your target from the repository root. Packaging does not require game files or keys. Each command writes its release file under `out/`.
 
 | Target | Packaging host and tools | Command |
 |---|---|---|
+| **Linux x64 AppImage** *(also runs on Windows 10/11 via [`PS5RecompHub`](https://github.com/Cloudiny/ps5-recomp-windows))* | Linux x86-64, Python 3, Pillow, `appimagetool` and `unsquashfs` | `python3 scripts/make_appimage.py` |
 | macOS ARM64 ZIP | Apple Silicon Mac, Xcode Command Line Tools, Python 3.11+ and Pillow | `python3 scripts/make_macos_release.py` |
-| Windows x64 offline ZIP | Windows x64, WSL2, Python 3.13+, Pillow, and `lief==0.17.6` | See [Windows release developer guide](docs/windows-offline-release.md). |
-| Linux x64 AppImage | Linux x86-64, Python 3, Pillow, `appimagetool` and `unsquashfs` | `python3 scripts/make_appimage.py` |
+| Legacy standalone Windows ZIP *(deprecated — use [`PS5RecompHub`](https://github.com/Cloudiny/ps5-recomp-windows))* | Windows x64, WSL2, Python 3.13+, Pillow, and `lief==0.17.6` | See [Windows release developer guide](docs/windows-offline-release.md). |
 
 The macOS and Windows packaging scripts download pinned runtime dependencies. To verify a download against its accompanying `.sha256`, use `shasum -a 256 -c FILENAME.sha256` on macOS or `sha256sum -c FILENAME.sha256` on Linux. On Windows, use `Get-FileHash .\FILENAME.zip -Algorithm SHA256` in PowerShell and compare the hash with the one in `FILENAME.zip.sha256`.
 

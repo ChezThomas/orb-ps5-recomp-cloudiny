@@ -16,9 +16,10 @@ from builder import PROJECT_ROOT
 
 RESULT = "ORBITALS_RESULT "
 PROGRESS = "ORBITALS_PROGRESS "
-DISTRO = "OrbitalsBuilder-v2"
-USER = "orbitals"
-MARKER = "orbitals-builder-image-v2"
+DISTRO = os.environ.get("PS5_UNIVERSAL_WSL_DISTRO", "").strip() or "OrbitalsBuilder-v2"
+USER = os.environ.get("PS5_UNIVERSAL_WSL_USER", "").strip() or "orbitals"
+MARKER = os.environ.get("PS5_UNIVERSAL_WSL_MARKER", "").strip() or "orbitals-builder-image-v2"
+MARKER_PATH = os.environ.get("PS5_UNIVERSAL_WSL_MARKER_PATH", "").strip() or "/etc/orbitals-builder-image"
 BOOTSTRAP_MARKER = "orbitals-builder-bootstrap-v2"
 ROOTFS = "wsl-rootfs.tar"
 UBUNTU_WSL_BASE = "https://cdimages.ubuntu.com/ubuntu-wsl/noble/daily-live/current/"
@@ -198,7 +199,7 @@ def ensure_private_distro(progress=None):
                          f"printf '%s\\n' '{BOOTSTRAP_MARKER}' > /etc/orbitals-builder-bootstrap")
                 needs_online_provision = True
         else:
-            existing_marker = _read_distro_file("/etc/orbitals-builder-image")
+            existing_marker = _read_distro_file(MARKER_PATH)
             if existing_marker != MARKER:
                 boot_marker = _read_distro_file("/etc/orbitals-builder-bootstrap")
                 if boot_marker == BOOTSTRAP_MARKER:
@@ -208,7 +209,7 @@ def ensure_private_distro(progress=None):
                     raise RuntimeError(f"Existing {DISTRO} does not match the Builder's image. It was not modified or removed.")
         if needs_online_provision:
             _provision_online_distro(progress=progress)
-        marker = _checked("-d", DISTRO, "-u", USER, "--cd", "/", "--exec", "/bin/cat", "/etc/orbitals-builder-image")
+        marker = _checked("-d", DISTRO, "-u", USER, "--cd", "/", "--exec", "/bin/cat", MARKER_PATH)
         if marker != MARKER:
             raise RuntimeError(f"Existing {DISTRO} does not match the Builder's image. It was not modified or removed.")
         if progress: progress(3, "[WSL2] Private Linux environment ready.")

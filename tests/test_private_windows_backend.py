@@ -163,3 +163,24 @@ def test_cap_jobs_for_memory_missing_file_keeps_requested(tmp_path):
     eff, reported_gib = _cap_jobs_for_memory(6, tmp_path / 'does-not-exist')
     assert eff == 6
     assert reported_gib is None
+
+
+def test_wsl_entry_accepts_universal_hub_marker(tmp_path, monkeypatch):
+    import builder.wsl_entry as we
+
+    marker = tmp_path / 'ps5recomp-hub-v2'
+    marker.write_text('ps5recomp-hub-v2\n', encoding='ascii')
+    monkeypatch.setenv('PS5_UNIVERSAL_WSL_MARKER_PATH', str(marker))
+    monkeypatch.setenv('PS5_UNIVERSAL_WSL_MARKER', 'ps5recomp-hub-v2')
+    we._verify_wsl_image_marker()
+
+
+def test_wsl_entry_rejects_missing_marker_cleanly(tmp_path, monkeypatch):
+    import builder.wsl_entry as we
+
+    monkeypatch.setenv('PS5_UNIVERSAL_WSL_MARKER_PATH', str(tmp_path / 'missing-marker'))
+    monkeypatch.setenv('PS5_UNIVERSAL_WSL_MARKER', 'nonexistent')
+    # Only verify the configured env path fails if neither system marker exists on host.
+    if not Path('/etc/ps5recomp-hub-v2').is_file() and not Path('/etc/orbitals-builder-image').is_file():
+        with pytest.raises(RuntimeError, match='Unexpected Linux environment'):
+            we._verify_wsl_image_marker()

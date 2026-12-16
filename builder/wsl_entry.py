@@ -11,7 +11,28 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from scripts.setup_ps5_sdk import verify_ps5_sdk
 from builder import cli
 from builder.bundled_sdk import installed_sdk
-from builder.wsl_backend import PROGRESS, RESULT
+from builder.wsl_backend import MARKER, MARKER_PATH, PROGRESS, RESULT
+
+
+def _verify_wsl_image_marker():
+    candidates = [
+        (
+            Path(os.environ.get("PS5_UNIVERSAL_WSL_MARKER_PATH", "").strip() or MARKER_PATH),
+            os.environ.get("PS5_UNIVERSAL_WSL_MARKER", "").strip() or MARKER,
+        ),
+        (Path("/etc/ps5recomp-hub-v2"), "ps5recomp-hub-v2"),
+        (Path("/etc/orbitals-builder-image"), "orbitals-builder-image-v2"),
+    ]
+    for marker_file, expected in candidates:
+        if marker_file.is_file():
+            try:
+                if marker_file.read_text(encoding="ascii").strip() == expected:
+                    return
+            except OSError:
+                continue
+    raise RuntimeError(
+        "Unexpected Linux environment; use PS5RecompHub-v2 or the private OrbitalsBuilder image."
+    )
 
 
 def convert(direction, path):
@@ -35,8 +56,7 @@ def dispatch(action, options):
             options[key] = Path(convert("-u", options[key]))
     os.environ["ORBITALS_DESKTOP_OUTPUT"] = str(options["title_dir"].parent)
     # The private image uses its own native Ubuntu packages, not foreign Debian binaries.
-    if Path("/etc/orbitals-builder-image").read_text(encoding="ascii").strip() != "orbitals-builder-image-v2":
-        raise RuntimeError("Unexpected Linux environment; use the private OrbitalsBuilder image.")
+    _verify_wsl_image_marker()
     if action == "artwork":
         from builder.artwork_task import generate_artwork
         def artwork_progress(pct, message):
@@ -53,9 +73,16 @@ def dispatch(action, options):
     if not any(line.startswith("Microsoft.NETCore.App 10.") for line in runtimes.splitlines()):
         raise RuntimeError("Offline Linux image is missing .NET 10 runtime.")
     subprocess.run(["glslangValidator", "--version"], check=True, stdout=subprocess.DEVNULL)
-    sdk = options.get("sdk_dir") or installed_sdk()
+    universal_sdk = os.environ.get("PS5_UNIVERSAL_SDK_DIR", "").strip()
+    shared_hub_sdk = Path("/home/ps5builder/.cache/ps5-kit-v1")
+    sdk = (
+        options.get("sdk_dir")
+        or (Path(universal_sdk) if universal_sdk else None)
+        or (shared_hub_sdk if shared_hub_sdk.is_dir() else None)
+        or installed_sdk()
+    )
     if sdk is None:
-        raise RuntimeError("Bundled PS5 SDK is missing. Extract the entire release ZIP.")
+        raise RuntimeError("Bundled PS5 SDK is missing. Use PS5RecompHub or extract the complete release ZIP.")
     options["sdk_dir"] = sdk
     verify_ps5_sdk(sdk)
     if not (shutil.which("glslangValidator") or shutil.which("glslang")):

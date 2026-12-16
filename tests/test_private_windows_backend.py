@@ -184,3 +184,23 @@ def test_wsl_entry_rejects_missing_marker_cleanly(tmp_path, monkeypatch):
     if not Path('/etc/ps5recomp-hub-v2').is_file() and not Path('/etc/orbitals-builder-image').is_file():
         with pytest.raises(RuntimeError, match='Unexpected Linux environment'):
             we._verify_wsl_image_marker()
+
+
+def test_wsl_supervisor_accepts_hub_action_kwarg(tmp_path):
+    """Regression for #69: PS5RecompHub wsl_entry_bridge passes action= to supervise()."""
+    import sys
+    import builder.wsl_supervisor as ws
+
+    out_root = tmp_path / 'out'
+    title_dir = out_root / 'PPSA99201'
+    shader_dir = out_root / 'shader_cache'
+    cancel_file = tmp_path / 'cancel.txt'
+    opts = {'title_dir': str(title_dir), 'shader_cache_dir': str(shader_dir)}
+    rc = ws.supervise(
+        opts,
+        str(cancel_file),
+        child_command=[sys.executable, '-c', 'import sys; sys.stdin.read(); sys.exit(0)'],
+        convert=Path,
+        action='build',
+    )
+    assert rc == 0

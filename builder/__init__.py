@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__version__ = "0.2.7"
+__version__ = "0.2.8"
 TITLE_ID = "PPSA99201"
 REMOTE_TITLE_ROOT = f"/data/homebrew/{TITLE_ID}"
 REMOTE_DATA_ROOT = "/data/orbitals-ps5"

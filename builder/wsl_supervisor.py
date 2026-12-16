@@ -139,7 +139,7 @@ def stop_group(proc, grace=2):
         time.sleep(0.1)
 
 
-def supervise(options, cancel_file, child_command=None, convert=linux_path):
+def supervise(options, cancel_file, child_command=None, convert=linux_path, action="build", **_extra):
     title = convert(options["title_dir"])
     shader = convert(options["shader_cache_dir"])
     # Normalize parent path but keep final components visible to symlink checks.
@@ -163,7 +163,7 @@ def supervise(options, cancel_file, child_command=None, convert=linux_path):
             print(CANCELLED + json.dumps("Cancelled before compilation began; no output changed."), flush=True)
             return 0
         workspace = prepare_workspace(title, shader)
-        proc = subprocess.Popen(child_command or [sys.executable, "-u", "-m", "builder.wsl_entry", "build"],
+        proc = subprocess.Popen(child_command or [sys.executable, "-u", "-m", "builder.wsl_entry", str(action or "build")],
                                 stdin=subprocess.PIPE, start_new_session=True)
         try:
             try:
@@ -199,7 +199,7 @@ def supervise(options, cancel_file, child_command=None, convert=linux_path):
 if __name__ == "__main__":
     try:
         data = json.loads(sys.stdin.readline())
-        sys.exit(supervise(data["options"], data["cancel_file"]))
+        sys.exit(supervise(data["options"], data["cancel_file"], action=data.get("action", "build")))
     except Exception as exc:
         print(f"[err] {exc}", flush=True)
         sys.exit(1)

@@ -51,7 +51,16 @@ def swizzle(data: bytes, width: int, height: int, *, decode: bool = False) -> by
 def render_overlay(original: bytes, width: int, height: int, kind: str) -> bytes:
     """Recolour local geometry and draw geometric face symbols; no shipped game pixels."""
     from PIL import Image, ImageDraw
+    if kind == "legend-ring":
+        # Old platform silhouettes overlap PS glyphs. Keep controller highlights.
+        return bytes(len(original))
     im = Image.frombytes("RGBA", (width, height), original, "raw", "BGRA")
+    if kind == "ps-legend":
+        if (width, height) != (128, 128):
+            raise ValueError("Unexpected PS icon size")
+        padded = Image.new("RGBA", im.size)
+        padded.paste(im.resize((104, 104), Image.Resampling.LANCZOS), (12, 12))
+        return padded.tobytes("raw", "BGRA")
     pixels = []
     # Pillow >= 12.1 replaces getdata(); retain support for older builders.
     get_pixels = getattr(im, "get_flattened_data", None)
@@ -109,7 +118,7 @@ def patch_asset(data: bytes, recipe: dict) -> bytes:
     return bytes(result)
 
 
-def patch_locres(data: bytes) -> bytes:
+def patch_locres(data: bytes, *, language: str | None = None) -> bytes:
     """Change only isolated button letters in two v3 string-table entries."""
     magic = bytes.fromhex("0e147475674a03fc4a15909dc3377f1b")
     if len(data) < 29 or data[:16] != magic or data[16] != 3:
@@ -154,6 +163,12 @@ def patch_locres(data: bytes) -> bytes:
             text, replaced = re.subn(r"(?<![A-Za-z])" + old + r"(?![A-Za-z])", new, text)
             if replaced != 1:
                 raise ValueError("Unexpected button label; refusing broad text replacement")
+        if language == "fr-FR":
+            # Native font renders geometric Unicode glyphs too small on console.
+            # Short button names remain readable without enlarging the whole row.
+            text = "Inverser rond / croix" if j == i - 2 else "Inverser carré / triangle"
+        elif language == "en-US":
+            text = "Invert Circle / Cross" if j == i - 2 else "Invert Square / Triangle"
         raw = (text + "\0").encode("utf-16-le")
         changes[j] = struct.pack("<i", -len(raw) // 2) + raw + refs
     return data[:offset + 4] + b"".join(changes.get(j, e[2]) for j, e in enumerate(entries))
@@ -208,7 +223,7 @@ def build_patch(paks: Path, output: Path, *, retoc: str | None = None,
             data = subprocess.check_output([repak, "get", str(paks / "Orbitals-Switch2.pak"), rel.as_posix()])
             target = localized / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(patch_locres(data))
+            target.write_bytes(patch_locres(data, language=language))
         subprocess.run([retoc, "to-zen", "--no-parallel", "--version", recipe["engine"], str(stage), str(packed / PATCH_NAMES[2])], check=True)
         subprocess.run([retoc, "verify", str(packed / PATCH_NAMES[2])], check=True)
         # Keep localization in the companion PAK of the mounted IoStore overlay.
@@ -230,7 +245,7 @@ def build_patch(paks: Path, output: Path, *, retoc: str | None = None,
             if not (packed / name).stat().st_size:
                 raise ValueError(f"Empty patch output: {name}")
         packed.rename(output)
-    log("[native-ui] 24 assets and 13 localization files prepared; PS5 visual tests pending.")
+    log("[native-ui] 37 assets and 13 localization files prepared; PS5 visual tests pending.")
     return output
 
 

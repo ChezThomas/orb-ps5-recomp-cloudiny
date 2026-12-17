@@ -155,7 +155,7 @@ def test_builder_option_passes_selected_game_to_packager(tmp_path, monkeypatch, 
 
 def test_recipe_and_artwork_directory_contains_no_cooked_resources():
     recipe = json.loads((ui.ASSETS / "recipe.json").read_text())
-    assert len(recipe["assets"]) == 24
+    assert len(recipe["assets"]) == 37
     assert len(recipe["languages"]) == 13
     assert {p.suffix for p in ui.ASSETS.iterdir()} <= {".json", ".png", ".md"}
 
@@ -190,3 +190,33 @@ def test_previous_localization_only_patch_is_rejected(tmp_path):
     with pytest.raises(ValueError, match='previous DualSense patch'):
         ui.build_patch(paks, tmp_path / 'output', retoc='unused', repak='unused')
     assert not (tmp_path / 'output').exists()
+
+
+def test_french_button_names_are_readable_and_scoped():
+    data = locres(["Texte intact A / B", "Inverser les boutons A / B",
+                   "Inverser les boutons Y / X", "Invert Face Bottom / Face Right",
+                   "Invert Face Top / Face Left"])
+    result = ui.patch_locres(data, language="fr-FR")
+    assert b"Texte intact A / B\0" in result
+    assert "Inverser rond / croix\0".encode("utf-16-le") in result
+    assert "Inverser carré / triangle\0".encode("utf-16-le") in result
+    assert result[:29] == data[:29]
+    english = ui.patch_locres(data, language="en-US")
+    assert "Invert Circle / Cross\0".encode("utf-16-le") in english
+    assert "Invert Square / Triangle\0".encode("utf-16-le") in english
+    other = ui.patch_locres(data, language="de-DE")
+    assert "Inverser les boutons ○ / ×\0".encode("utf-16-le") in other
+
+def test_legend_ring_only():
+    data = bytes([220,200,190,255])*128*128
+    assert not any(ui.render_overlay(data,128,128,"legend-ring"))
+    assert any(ui.render_overlay(data,128,128,"ZR")[3::4])
+
+
+def test_ps_legend_inset_and_colour():
+    from PIL import Image
+    raw = bytes([80,130,225,255])*128*128
+    rgba = ui.render_overlay(raw,128,128,"ps-legend")
+    image = Image.frombytes("RGBA",(128,128),rgba,"raw","BGRA")
+    assert image.getbbox() == (12,12,116,116)
+    assert image.getpixel((64,64)) == (225,130,80,255)

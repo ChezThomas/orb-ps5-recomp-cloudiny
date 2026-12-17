@@ -121,7 +121,7 @@
           "offset": 6868,
           "format": "d",
           "value": [
-            330.0
+            355.0
           ]
         },
         {
@@ -147,9 +147,97 @@
           "value": [
             27.0
           ]
+        },
+        {
+          "name": "R3 legend horizontal translation",
+          "offset": 6433,
+          "format": "d",
+          "value": [
+            91.0
+          ]
+        },
+        {
+          "name": "Triangle leader translation",
+          "offset": 4514,
+          "format": "2d",
+          "value": [
+            -6.0,
+            20.0
+          ]
+        },
+        {
+          "name": "Circle leader translation",
+          "offset": 4578,
+          "format": "2d",
+          "value": [
+            24.0,
+            -5.0
+          ]
+        },
+        {
+          "name": "Cross leader translation",
+          "offset": 4642,
+          "format": "2d",
+          "value": [
+            18.0,
+            -3.0
+          ]
+        },
+        {
+          "name": "Square leader translation",
+          "offset": 4706,
+          "format": "2d",
+          "value": [
+            30.0,
+            -4.0
+          ]
+        },
+        {
+          "name": "L2 highlight scale",
+          "offset": 9692,
+          "format": "2d",
+          "value": [
+            -1.08,
+            1.08
+          ]
+        },
+        {
+          "name": "R2 highlight scale",
+          "offset": 9816,
+          "format": "2d",
+          "value": [
+            1.08,
+            1.08
+          ]
+        },
+        {
+          "name": "R1 emote spacing",
+          "offset": 6221,
+          "format": "f",
+          "value": [
+            149.0
+          ]
+        },
+        {
+          "name": "R2 label dimensions",
+          "offset": 8522,
+          "format": "2d",
+          "value": [
+            117.0,
+            117.0
+          ]
+        },
+        {
+          "name": "L2 label dimensions",
+          "offset": 8593,
+          "format": "2d",
+          "value": [
+            117.0,
+            117.0
+          ]
         }
       ],
-      "result_sha256": "8bf0f264c4b81e7da8f101e80416b1caf21ed53b990b1e66dbe5c0faf5477475"
+      "result_sha256": "7ef6c424c6dabc7e75a7ad53234980afb182123a342386fe125e2d1825d8c458"
     },
     {
       "path": "Orbitals/Content/Orbitals/Blueprints/UI/WidgetTransitions/WBP_GameSelect_SelectChapter_Transition_Out.uasset",
@@ -621,6 +709,383 @@
         "block_height": 16,
         "source": "lobby.png"
       }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/InGameMenu/WBP_ControllerSettings_InputLeft.uasset",
+      "size": 6565,
+      "uexp_sha256": "467240addf0928eadc563b72f88b0688b504601dbb99848e26f711ad0f296176",
+      "uasset_sha256": "7e8bb25ab135b2ea140596d1d94580cacb85ee5e8e3ea09a74f6cc8085cfa163",
+      "edits": [
+        {
+          "name": "Legend font 1",
+          "offset": 4772,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 2",
+          "offset": 4884,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 3",
+          "offset": 4996,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 4",
+          "offset": 5097,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 5",
+          "offset": 5221,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 6",
+          "offset": 5337,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 7",
+          "offset": 5463,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 8",
+          "offset": 5580,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 9",
+          "offset": 5683,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 10",
+          "offset": 5784,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        }
+      ],
+      "result_sha256": "6b8a7f7367d82b277dffb660af55eede4ab54e6c5ef5591b4f058f591b3216a5"
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/InGameMenu/WBP_ControllerSettings_InputRight.uasset",
+      "size": 6583,
+      "uexp_sha256": "6575e66b129c954ce6f6e55cb5065720247bc627b99874ac628132cb94beceab",
+      "uasset_sha256": "d76d340c3dc7021715b977f8f081736f7347ef06ac8ed42244e912cdff9f6ee2",
+      "edits": [
+        {
+          "name": "Legend font 1",
+          "offset": 4772,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 2",
+          "offset": 4884,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 3",
+          "offset": 4996,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 4",
+          "offset": 5097,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 5",
+          "offset": 5221,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 6",
+          "offset": 5337,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 7",
+          "offset": 5463,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 8",
+          "offset": 5595,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 9",
+          "offset": 5698,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 10",
+          "offset": 5801,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        }
+      ],
+      "result_sha256": "d7f83ebaa5f079f055f83b8f5bec703f4b2562ac5c920fcf5bb225f8fa426718"
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/InGameMenu/WBP_ControllerSettings_Input_Simplified_Left.uasset",
+      "size": 8049,
+      "uexp_sha256": "d427a3765309a24f1a90c1a0ad25ff1ea880a8a3b0523f6c252704b22d1b102f",
+      "uasset_sha256": "ba6e020ec477ce40c04ca6f69f624a066ecce47d36df3be93e4a77f841296683",
+      "edits": [
+        {
+          "name": "Legend font 1",
+          "offset": 2283,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 2",
+          "offset": 6316,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 3",
+          "offset": 6453,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 4",
+          "offset": 6590,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        }
+      ],
+      "result_sha256": "6bc1442791a9e58318cf070f02aca353bb73e1558160e82d65b1533111300a51"
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/InGameMenu/WBP_ControllerSettings_Input_Simplified_Right.uasset",
+      "size": 8369,
+      "uexp_sha256": "b2895c965db2a94208203ee12163ed1afc8ba09ab81fe32cc4feb94ce7048a0c",
+      "uasset_sha256": "fcb89db8d730515f03829660f749585407395e0d3431abaa05cd651070f6542d",
+      "edits": [
+        {
+          "name": "Legend font 1",
+          "offset": 2282,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 2",
+          "offset": 6267,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 3",
+          "offset": 6401,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        },
+        {
+          "name": "Legend font 4",
+          "offset": 6535,
+          "format": "f",
+          "value": [
+            30.0
+          ]
+        }
+      ],
+      "result_sha256": "4006fc7c192859f2a101e90262d9780ca995816701e4ae53747dc06d44315333"
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/UI/textures/T_UI_FrontEnd_Settings_Controller_InputHighlight_Switch_L_Legend.uasset",
+      "size": 65690,
+      "uexp_sha256": "6421191af5ed5ccdd3eff0bde292dc4114787a3055464a98b450611b57b5a134",
+      "uasset_sha256": "ef12fd83bc61dfc686469bd20595cc80d035ef5d363ee44c30c8d8dc9507e4b5",
+      "edits": [],
+      "texture": {
+        "source": "local-overlay:legend-ring",
+        "width": 128,
+        "height": 128,
+        "offset": 130
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/UI/textures/T_UI_FrontEnd_Settings_Controller_InputHighlight_Switch_R_Legend.uasset",
+      "size": 65690,
+      "uexp_sha256": "04e3a737d4907d9954ec98acf59db1f681859feab3114a3f20d0c4d7a56d1383",
+      "uasset_sha256": "d49ff70306c2fb587f1b3c96b583bdcfcdb1e6952c0aafbc758e62e6b6e5c310",
+      "edits": [],
+      "texture": {
+        "source": "local-overlay:legend-ring",
+        "width": 128,
+        "height": 128,
+        "offset": 130
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/UI/textures/T_UI_FrontEnd_Settings_Controller_InputHighlight_Switch_ZL_Legend.uasset",
+      "size": 65690,
+      "uexp_sha256": "29e08acb5ebfb87f7b70cd191f98e0f02e0c4cc3b0afb43b4f460043c0e747de",
+      "uasset_sha256": "3afca55309b67dd3bbdf863ec3a5ec3c15b482d5612d2396830f75bd81566b68",
+      "edits": [],
+      "texture": {
+        "source": "local-overlay:legend-ring",
+        "width": 128,
+        "height": 128,
+        "offset": 130
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/UI/textures/T_UI_FrontEnd_Settings_Controller_InputHighlight_Switch_ZR_Legend.uasset",
+      "size": 65690,
+      "uexp_sha256": "7b966e40232365e9127c0f1cadbaf70649af52cc371036a802033f3cd3c75028",
+      "uasset_sha256": "86f6829277eeaf3dcdbcd80cbe9cce3422a3d5cad8a60e33f0043b26a302f445",
+      "edits": [],
+      "texture": {
+        "source": "local-overlay:legend-ring",
+        "width": 128,
+        "height": 128,
+        "offset": 130
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/textures/InputIcons/PSGamepad/T_P5_L1_Light.uasset",
+      "size": 65688,
+      "uexp_sha256": "97fda7b59584cec2690086a5f0736dc49128d4d28dae44d467117b17ed86da3f",
+      "uasset_sha256": "6400fb043490ac1d7d9106ee175a80677af77db003de17fd7865d7751926b28d",
+      "texture": {
+        "source": "local-overlay:ps-legend",
+        "width": 128,
+        "height": 128,
+        "offset": 128
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/textures/InputIcons/PSGamepad/T_P5_L2_Light.uasset",
+      "size": 65688,
+      "uexp_sha256": "2df09683a220006c3c49200f9854d43c809130d29be7a8383821a3a45195b828",
+      "uasset_sha256": "ea511ca9978da3efd9ddbba96ed53833de69777943d44867311ae65362af6c02",
+      "texture": {
+        "source": "local-overlay:ps-legend",
+        "width": 128,
+        "height": 128,
+        "offset": 128
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/textures/InputIcons/PSGamepad/T_P5_R1_Light.uasset",
+      "size": 65688,
+      "uexp_sha256": "76b9a7cc3268e58d6380fa12f36c1f3167df88924d290734fb6fa33a9aa35f04",
+      "uasset_sha256": "193e1cb59f178eda30cc14781fdfa6197818b895c82e5a1f7eef4952bc8e84b8",
+      "texture": {
+        "source": "local-overlay:ps-legend",
+        "width": 128,
+        "height": 128,
+        "offset": 128
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/textures/InputIcons/PSGamepad/T_P5_R2_Light.uasset",
+      "size": 65688,
+      "uexp_sha256": "8cacecbea8df4e3936249729c355b3cfdc2995e5a049f182b3697bf9478b5e68",
+      "uasset_sha256": "c41554b1d0f86f05dea356fc6769d75b2e791eaf6b5fcac73d71764ea134fa2d",
+      "texture": {
+        "source": "local-overlay:ps-legend",
+        "width": 128,
+        "height": 128,
+        "offset": 128
+      }
+    },
+    {
+      "path": "Orbitals/Content/Orbitals/Blueprints/UI/FrontEnd/WBP_FrontEnd_InGamePopUp.uasset",
+      "size": 28077,
+      "uexp_sha256": "8283b48626707f25160872591dc664fffdee4c187a6dfa334e79dec92bb32b61",
+      "uasset_sha256": "6f0c52c4d3f1971cc0a408ea24017c712df364def76a3da94f363452529c283e",
+      "edits": [
+        {
+          "name": "In-game popup BGTint alpha",
+          "offset": 1273,
+          "format": "f",
+          "value": [
+            0.99
+          ]
+        }
+      ],
+      "result_sha256": "658d96aea7358db7b7b3f84a0384ba04831a740a4ca45f5c0ae5af8397daa6a6"
     }
   ],
   "languages": [

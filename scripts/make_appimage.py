@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # orbitals-ps5-recomp — PS5OrbitalsBuilder Linux AppImage packager.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Stage AppDir and package PS5OrbitalsBuilder-v0.2.8-linux-x64.AppImage (zero game files/keys)."""
+"""Stage AppDir and package PS5OrbitalsBuilder-v0.2.9-linux-x64.AppImage (zero game files/keys)."""
 
 from __future__ import annotations
 
@@ -130,10 +130,10 @@ if [ -z "${ORBITALS_PS5_SDK_SRC:-}" ] && [ -d "$SHARE_ROOT/third_party/ps5-sdk" 
 fi
 
 if [ "$#" -eq 0 ]; then
-    exec python3 -m builder.gui
+    exec python3 -m builder.cli --help
 elif [ "$1" = "--gui" ]; then
     shift
-    exec python3 -m builder.gui "$@"
+    exec python3 -m builder.cli --help "$@"
 else
     exec python3 -m builder.cli "$@"
 fi
@@ -186,6 +186,14 @@ def stage_appdir(
 
     for dir_name in ("builder", "scripts", "ps5"):
         _copy_clean_tree(PROJECT_ROOT / dir_name, share_root / dir_name)
+
+    gui_copy = share_root / "builder" / "gui.py"
+    if gui_copy.exists():
+        gui_copy.unlink()
+
+    port_cfg = PROJECT_ROOT / "port_config.json"
+    if port_cfg.is_file():
+        shutil.copy2(port_cfg, share_root / "port_config.json")
 
     upstream_src = PROJECT_ROOT / "third_party" / "upstream"
     if upstream_src.is_dir():

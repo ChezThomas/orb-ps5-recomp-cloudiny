@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from builder import PROJECT_ROOT, REMOTE_DATA_ROOT, REMOTE_TITLE_ROOT, TITLE_ID, __version__
+from builder import DATA_SLUG, PROJECT_ROOT, REMOTE_DATA_ROOT, REMOTE_TITLE_ROOT, TITLE_ID, __version__, bundled_pipeline_seed
 from builder.artwork import ArtworkOptions, generate_orbitals_artwork
 from builder.bc7_dds import generate_ps5_home_dds
 from builder.ffpkg import build_ffpkg
@@ -39,9 +39,69 @@ def is_appimage_mode() -> bool:
 
 
 def _build_work_root(title_dir: Path) -> Path:
+    if work_env := (os.environ.get("ORBITALS_WORK_ROOT") or os.environ.get("PORT_WORK_ROOT")):
+        return Path(work_env)
     if is_appimage_mode() or os.environ.get("ORBITALS_DESKTOP_OUTPUT"):
         return title_dir.parent / "_work"
     return PROJECT_ROOT / "build"
+
+
+def _stage_file_link_or_copy(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src_st = src.stat()
+    if dst.is_file():
+        dst_st = dst.stat()
+        if dst_st.st_size == src_st.st_size and dst_st.st_mtime_ns == src_st.st_mtime_ns:
+            return
+        dst.unlink()
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copyfile(src, dst)
+
+
+def _stage_tree_link_or_copy(src_dir: Path, dst_dir: Path) -> None:
+    for root, _dirs, files in os.walk(src_dir):
+        rel_root = Path(root).relative_to(src_dir)
+        for fname in files:
+            _stage_file_link_or_copy(Path(root) / fname, dst_dir / rel_root / fname)
+
+
+def _stage_loose_data_dir(
+    title_dir: Path,
+    *,
+    game_dir: Path,
+    shader_cache_dir: Path | None = None,
+    eboot_only: bool = False,
+) -> Path:
+    """Stage sibling data_orbitals_ps5/ beside title_dir for loose-folder FTP deploy."""
+    data_dir = title_dir.parent / f"data_{DATA_SLUG.replace('-', '_')}"
+    game_out = data_dir / "Orbitals_data"
+    ent_bin = game_dir / "ent_table.bin"
+    if ent_bin.is_file():
+        _stage_file_link_or_copy(ent_bin, game_out / "ent_table.bin")
+    if eboot_only:
+        return data_dir
+
+    exefs_dir = game_dir / "exefs"
+    if exefs_dir.is_dir():
+        _stage_tree_link_or_copy(exefs_dir, game_out / "exefs")
+    romfs_bin = game_dir / "romfs.bin"
+    romfs_dir = game_dir / "romfs"
+    if romfs_bin.is_file():
+        _stage_file_link_or_copy(romfs_bin, game_out / "romfs.bin")
+    elif romfs_dir.is_dir():
+        _stage_tree_link_or_copy(romfs_dir, game_out / "romfs")
+
+    nvn_out = data_dir / "Orbitals_nvn"
+    seed = bundled_pipeline_seed()
+    if seed is not None and seed.is_file():
+        _stage_file_link_or_copy(seed, nvn_out / "pipeline_seed.tsv")
+    sc_dir = shader_cache_dir if shader_cache_dir is not None else default_shaders_dir()
+    pack = sc_dir / "orbitals_shaders.pack"
+    if pack.is_file():
+        _stage_file_link_or_copy(pack, nvn_out / "cache" / "orbitals_shaders.pack")
+    return data_dir
 
 
 def default_title_dir() -> Path:
@@ -284,6 +344,9 @@ def run_full_build(
     shader_cache_dir: Path | None = None,
     build_shaders: bool = False,
     pack_ffpkg: bool = False,
+    eboot_only: bool = False,
+    out_ffpkg: Path | None = None,
+    storage_root: str = "/data",
     cover_image: Path | None = None,
     logo_image: Path | None = None,
     resolution: str = "1080",
@@ -295,6 +358,7 @@ def run_full_build(
     artwork_options: ArtworkOptions | None = None,
     lang: str = "en",
     progress_cb: Callable[[int, str], None] | None = None,
+    **_ignored: Any,
 ) -> Path:
     """Run full Orbitals PS5-Port pipeline: extract -> code (-Os + AOT hints) -> nvn -> link -> assets -> shaders."""
     msg = MESSAGES["es" if lang == "es" else "en"]
@@ -419,7 +483,7 @@ def run_full_build(
         asset_cmd += ["--logo", str(log)]
     subprocess.run(asset_cmd, check=True)
 
-    if build_shaders:
+    if build_shaders and not eboot_only:
         emit(72, "[6/7] Pre-translating 23,134 shaders offline -> orbitals_shaders.pack...")
         sc_dir = shader_cache_dir if shader_cache_dir is not None else default_shaders_dir()
         sc_dir.mkdir(parents=True, exist_ok=True)
@@ -483,15 +547,23 @@ def run_full_build(
             check=True,
         )
 
-    if pack_ffpkg:
+    if pack_ffpkg and not eboot_only:
         emit(88, "[7/7] Packing All-in-One UFS2 PPSA99201.ffpkg for ShadowMountPlus...")
         sc_dir = shader_cache_dir if shader_cache_dir is not None else default_shaders_dir()
         build_ffpkg(
             title_dir,
             game_dir=resolved_game,
             shader_cache_dir=sc_dir,
-            out_ffpkg=title_dir.parent / f"{TITLE_ID}.ffpkg",
+            out_ffpkg=out_ffpkg or (title_dir.parent / f"{TITLE_ID}.ffpkg"),
             progress_cb=lambda m: emit(92, m),
+        )
+    elif not pack_ffpkg:
+        emit(90, "[7/7] Staging loose PS5 data folder (data_orbitals_ps5/)...")
+        _stage_loose_data_dir(
+            title_dir,
+            game_dir=resolved_game,
+            shader_cache_dir=shader_cache_dir,
+            eboot_only=eboot_only,
         )
 
     emit(100, "[ok] Build stage complete.")
@@ -531,6 +603,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--logo-image", type=Path, default=None)
     p.add_argument("--build-shaders", action="store_true", help="Pre-translate all 23,134 shaders into orbitals_shaders.pack.")
     p.add_argument("--pack-ffpkg", action="store_true", help="Pack all-in-one UFS2 PPSA99201.ffpkg for ShadowMountPlus.")
+    p.add_argument("--eboot-only", action="store_true", help="Fast update: rebuild eboot.bin/libc.prx without rebuilding shaders or .ffpkg.")
     p.add_argument("--deploy-ftp", metavar="PS5_IP", default=None, help="Deploy safely via FTP (saves protected).")
     p.add_argument("--storage-root", default="/data", help="PS5 storage root (/data, /mnt/ext1, /mnt/usb0).")
     p.add_argument("--ftp-port", type=int, default=2121)
@@ -584,6 +657,7 @@ def main(argv: list[str] | None = None) -> int:
             shader_cache_dir=args.shader_cache_dir,
             build_shaders=args.build_shaders,
             pack_ffpkg=args.pack_ffpkg,
+            eboot_only=args.eboot_only,
             resolution=args.resolution,
             ue_fps=args.ue_fps,
             jobs=args.jobs,

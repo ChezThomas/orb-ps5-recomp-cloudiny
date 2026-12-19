@@ -1,0 +1,20 @@
+{
+  "version": "0.2.9",
+  "slug": "orbitals",
+  "title": "Orbitals",
+  "app_name": "PS5OrbitalsBuilder",
+  "title_id": "PPSA99201",
+  "github_repo": "Cloudiny/orb-ps5-recomp",
+  "upstream_repo": "OrbitalsPCRecomp",
+  "data_slug": "orbitals-ps5",
+  "ini_name": "Orbitals.ini",
+  "family": "B",
+  "has_gui": false,
+  "headless": true,
+  "supports_framegen": true,
+  "supports_fps_hud": false,
+  "supports_hud_position": false,
+  "default_hud_pos": "top_left",
+  "supports_mods": false,
+  "gamebanana_game_id": 0
+}

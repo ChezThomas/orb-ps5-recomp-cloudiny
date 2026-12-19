@@ -92,6 +92,7 @@ int orbitals_audio_ps5_open(void);
 void orbitals_audio_ps5_close(void);
 int orbitals_audio_ps5_write_s16(const int16_t *stereo_s16, uint32_t frames);
 uint32_t orbitals_audio_ps5_queued_bytes(void);
+uint64_t orbitals_audio_ps5_underruns(void);
 
 #ifdef __cplusplus
 }

@@ -25,7 +25,7 @@ enum {
     ORB_AUDIO_RING_CAP = 8192u,
     ORB_AUDIO_RING_MASK = ORB_AUDIO_RING_CAP - 1u,
     ORB_AUDIO_GRAIN = 256u,
-    ORB_AUDIO_PRIME_FRAMES = 512u,
+    ORB_AUDIO_PRIME_FRAMES = 256u,
     ORB_AUDIO_FREQ = 48000u
 };
 
@@ -34,6 +34,7 @@ static _Atomic uint64_t g_wr = 0;
 static _Atomic uint64_t g_rd = 0;
 static _Atomic int g_stop = 0;
 static _Atomic int g_primed = 0;
+static _Atomic uint64_t g_underruns = 0;
 static int16_t g_last_l = 0;
 static int16_t g_last_r = 0;
 static int32_t g_handle = -1;
@@ -88,6 +89,7 @@ static void ring_drain(int16_t *out, uint32_t frames) {
     }
     if (take < frames) {
         ring_decay(out, take, frames);
+        atomic_fetch_add_explicit(&g_underruns, 1u, memory_order_relaxed);
         if (take == 0u) {
             atomic_store_explicit(&g_primed, 0, memory_order_relaxed);
         }
@@ -117,6 +119,7 @@ int orbitals_audio_ps5_open(void) {
     atomic_store_explicit(&g_rd, 0, memory_order_relaxed);
     atomic_store_explicit(&g_stop, 0, memory_order_release);
     atomic_store_explicit(&g_primed, 0, memory_order_relaxed);
+    atomic_store_explicit(&g_underruns, 0u, memory_order_relaxed);
     g_last_l = 0;
     g_last_r = 0;
     g_handle = sceAudioOutOpen(0xFF, 0, 0, ORB_AUDIO_GRAIN, ORB_AUDIO_FREQ, 1u);
@@ -162,6 +165,10 @@ void orbitals_audio_ps5_close(void) {
 
 uint32_t orbitals_audio_ps5_queued_bytes(void) {
     return ring_avail() * 4u;
+}
+
+uint64_t orbitals_audio_ps5_underruns(void) {
+    return atomic_load_explicit(&g_underruns, memory_order_relaxed);
 }
 
 int orbitals_audio_ps5_write_s16(const int16_t *stereo_s16, uint32_t frames) {

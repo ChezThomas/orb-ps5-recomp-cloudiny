@@ -43,7 +43,14 @@ def prepare_workspace(title, shader):
     # Never follow a user-controlled symlink when recording ownership.
     if marker.is_symlink():
         raise RuntimeError("Build session marker is a symbolic link")
-    allowed = {"_work", "PPSA99201", "PPSA99201/sce_sys", "PPSA99201/sce_module"} | TITLE_FILES
+    allowed = {
+        "_work",
+        ".work-PPSA99201",
+        "data_orbitals_ps5",
+        "PPSA99201",
+        "PPSA99201/sce_sys",
+        "PPSA99201/sce_module",
+    } | TITLE_FILES
     if shader.resolve().is_relative_to(root) is False:
         raise ValueError("Shader output must be inside the selected build output folder")
     if shader == title.parent / "shader_cache":

@@ -6,7 +6,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__version__ = "0.2.8"
+__version__ = "0.2.9"
+PORT_SLUG = "orbitals"
+DATA_SLUG = "orbitals-ps5"
+ENV_PREFIX = "ORBITALS"
 TITLE_ID = "PPSA99201"
 REMOTE_TITLE_ROOT = f"/data/homebrew/{TITLE_ID}"
 REMOTE_DATA_ROOT = "/data/orbitals-ps5"
@@ -26,6 +29,9 @@ def bundled_pipeline_seed() -> Path | None:
 
 __all__ = [
     "BUILDER_ICON",
+    "DATA_SLUG",
+    "ENV_PREFIX",
+    "PORT_SLUG",
     "PROJECT_ROOT",
     "REMOTE_DATA_ROOT",
     "REMOTE_TITLE_ROOT",

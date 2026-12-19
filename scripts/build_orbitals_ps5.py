@@ -211,9 +211,46 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
     write_if_changed(staged_dir / "plat.c", plat_c)
 
     # 3) audio.c + audio_queue.h: PS5 libSceAudioOut 240<->256 ring, high-priority output worker,
-    #    default audio_slowdown=0 (1.0000x Bink2 lip-sync), gentle >2*reserve catchup, and re-prime
-    #    after empty fade-out so queue=0 never buzzes at 100 Hz.
+    #    default audio_slowdown=0 (1.0000x Bink2 lip-sync), real low-water slowdown (even under
+    #    low_latency(1)), upstream v0.1.7.4 +5% backlog catch-up & diagnostics, and 15ms re-prime.
     aq_h = (rt / "audio_queue.h").read_text(encoding="utf-8")
+    aq_struct_anchor = (
+        "typedef struct {\n"
+        "  float* pcm;\n"
+        "  unsigned capacity,head,count,waiting;\n"
+        "  uint64_t accepted,consumed;\n"
+        "  double phase,rate;\n"
+        "  float previous[2],envelope;\n"
+        "  int primed;\n"
+        "  unsigned reserve,prime;   /* adaptive reserve and start threshold, frames (4800/2400 by default) */\n"
+        "  uint64_t skipped;         /* digital silence dropped above twice the reserve */\n"
+        "} SwrAudioQueue;"
+    )
+    assert aq_struct_anchor in aq_h, "audio_queue.h SwrAudioQueue struct anchor missing"
+    aq_h = aq_h.replace(
+        aq_struct_anchor,
+        "#define SWR_AQ_CATCH_UP 0.05\n\n"
+        "typedef struct {\n"
+        "  float* pcm;\n"
+        "  unsigned capacity,head,count,waiting;\n"
+        "  uint64_t accepted,consumed;\n"
+        "  double phase,rate;\n"
+        "  float previous[2],envelope;\n"
+        "  int primed;\n"
+        "  unsigned reserve,prime;   /* adaptive reserve and start threshold, frames (4800/2400 by default) */\n"
+        "  uint64_t skipped;         /* digital silence dropped above twice the reserve */\n"
+        "  uint64_t underrun_frames, producer_waits;\n"
+        "} SwrAudioQueue;",
+        1,
+    )
+    aq_push_anchor = "  unsigned take=q->capacity-q->count; if(take>frames) take=frames;"
+    assert aq_push_anchor in aq_h, "audio_queue.h swr_aq_push anchor missing"
+    aq_h = aq_h.replace(
+        aq_push_anchor,
+        "  unsigned take=q->capacity-q->count; if(take>frames) take=frames;\n"
+        "  if(take<frames) q->producer_waits++;",
+        1,
+    )
     aq_init_anchor = "q->reserve=4800; q->prime=2400;"
     assert aq_init_anchor in aq_h, "audio_queue.h init prime anchor missing"
     aq_h = aq_h.replace(aq_init_anchor, "q->reserve=4800; q->prime=720;", 1)
@@ -225,19 +262,42 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
     assert aq_anchor in aq_h, "audio_queue.h target/floor anchor missing"
     aq_h = aq_h.replace(
         aq_anchor,
-        "  unsigned low_water = q->reserve / 6u; if(low_water < 1u) low_water = 1u;\n"
-        "  double target=smooth ? ((q->count*4 >= q->reserve) ? 1.0 : (double)q->count/(double)q->reserve)\n"
-        "                       : ((q->count > q->reserve*2) ? 1.015\n"
+        "  unsigned low_water = q->reserve / 2u;\n"
+        "  if(low_water < 800u && q->reserve >= 800u) low_water = 800u;\n"
+        "  if(low_water < 1u) low_water = 1u;\n"
+        "  double catch_up = 1.0;\n"
+        "  if(q->count > 3u * q->reserve){\n"
+        "    double excess = (double)(q->count - 3u * q->reserve) / (6.0 * (double)q->reserve);\n"
+        "    if(excess > 1.0) excess = 1.0;\n"
+        "    catch_up = 1.0 + SWR_AQ_CATCH_UP * excess;\n"
+        "  } else if(q->count > 2u * q->reserve){\n"
+        "    catch_up = 1.015;\n"
+        "  }\n"
+        "  double target=smooth ? ((q->count > 3u * q->reserve) ? catch_up\n"
+        "                          : ((q->count*4 >= q->reserve) ? 1.0 : (double)q->count/(double)q->reserve))\n"
+        "                       : ((q->count > 2u * q->reserve) ? catch_up\n"
         "                       : (q->count < low_water ? (0.78 + 0.212 * ((double)q->count / (double)low_water))\n"
         "                       : (q->count < q->reserve ? 0.992 : 1.0)));\n"
-        "  if(target>1.015) target=1.015; if(target<.78) target=.78;\n"
-        "  if(!smooth) q->rate += (target - q->rate) * 0.15;",
+        "  if(target>1.0 + SWR_AQ_CATCH_UP) target=1.0 + SWR_AQ_CATCH_UP; if(target<.78) target=.78;\n"
+        "  if(!smooth){ double a_ = (target < q->rate) ? 0.50 : 0.15; q->rate += (target - q->rate) * a_; }",
+        1,
+    )
+    aq_underrun_anchor = (
+        "    if(!q->count){\n"
+        "      /* a real stall can't give future samples, so fade the held end to silence without moving the source cursor"
+    )
+    assert aq_underrun_anchor in aq_h, "audio_queue.h underrun counter anchor missing"
+    aq_h = aq_h.replace(
+        aq_underrun_anchor,
+        "    if(!q->count){\n"
+        "      q->underrun_frames++;\n"
+        "      /* a real stall can't give future samples, so fade the held end to silence without moving the source cursor",
         1,
     )
     # Catch-up can cross two source frames in one output frame. Keep the interpolation phase fractional.
     aq_step = "    if(q->phase>=1){ q->phase-=1; swr_aq_pop(q); }"
     assert aq_step in aq_h, "audio_queue.h phase step anchor missing"
-    aq_h = aq_h.replace(aq_step, "    while(q->phase>=1){ q->phase-=1; if(q->count) swr_aq_pop(q); }", 1)
+    aq_h = aq_h.replace(aq_step, "    while(q->phase>=1 && q->count){ q->phase-=1; swr_aq_pop(q); }", 1)
     aq_wait_anchor = "      if(q->count && (q->count>=q->prime || q->waiting>=q->prime)){"
     assert aq_wait_anchor in aq_h, "audio_queue.h prime wait timeout anchor missing"
     aq_h = aq_h.replace(
@@ -266,7 +326,7 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
         "q->envelope=0.f; q->primed=0;": "q->fade.last[0]=q->fade.last[1]=0.f; q->envelope=0.f; q->primed=0;",
         fade_in: "    q->envelope=1.f;",
         "    q->rate+=(target-q->rate)*.0005;":
-            "    orbitals_audio_resume(&q->fade,out+i*2);\n    q->rate+=(target-q->rate)*.0005;",
+            "    orbitals_audio_resume(&q->fade,out+i*2);\n    if(smooth) q->rate+=(target-q->rate)*.0005;",
     }
     for old, new in fade_changes.items():
         if aq_h.count(old) != 1:
@@ -277,7 +337,12 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
     write_if_changed(staged_dir / "audio_queue.h", aq_h)
 
     audio_c = (rt / "audio.c").read_text(encoding="utf-8")
-    audio_c = '#include "orbitals_plat_ps5.h"\n' + audio_c
+    audio_c = (
+        '#include "orbitals_plat_ps5.h"\n'
+        'extern void orbitals_hud_note_audio_underruns(uint64_t underruns) __attribute__((weak));\n'
+        'extern uint64_t orbitals_audio_ps5_underruns(void) __attribute__((weak));\n'
+        + audio_c
+    )
     assert "int g_opt_audio_slowdown=1;" in audio_c, "audio.c g_opt_audio_slowdown anchor missing"
     audio_c = audio_c.replace("int g_opt_audio_slowdown=1;", "int g_opt_audio_slowdown=0;", 1)
     audio_c = re.sub(
@@ -313,13 +378,54 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
         for old, new in port_recovery.items():
             audio_c = audio_c.replace(old, new, 1)
     audio_c = audio_c.replace(
+        "  output_queue.reserve= on? 1440 : 4800; output_queue.prime= on? 960 : 2400;",
+        "  output_queue.reserve= on? 1920 : 4800; output_queue.prime= on? 720 : 2400;",
+        1,
+    )
+    audio_c = audio_c.replace(
         "while(sdl.queued(device)>48000*4/20 && !audio_stopping()) plat_sleep_ns(1000000);",
-        "while(orbitals_audio_ps5_queued_bytes()>48000*4/50 && !audio_stopping()) plat_sleep_ns(1000000);",
+        "u64 deadline=plat_ns()+500000000ull;\n"
+        "  while(orbitals_audio_ps5_queued_bytes()>48000*4/50 && !audio_stopping()){\n"
+        "    if(plat_ns()>=deadline){ WARN(\"audio: AudioOut stopped consuming output; reopening.\\n\"); device_close(); host_ready=0; pm_unlock(&host_lock); return; }\n"
+        "    plat_sleep_ns(1000000);\n"
+        "  }",
         1,
     )
     audio_c = audio_c.replace(
         "while(sdl.queue(device,dst,frames*4)!=0 && !audio_stopping()) plat_sleep_ns(5000000);",
         "while(orbitals_audio_ps5_write_s16(dst,frames)!=0 && !audio_stopping()) plat_sleep_ns(2000000);",
+        1,
+    )
+    worker_anchor = (
+        "    pm_lock(&queue_lock); swr_aq_render(&output_queue,pcm,SWR_AUDIO_FRAMES,g_opt_audio_slowdown);\n"
+        "    unsigned queued=output_queue.count; double rate=output_queue.rate; pm_unlock(&queue_lock);\n"
+        "    host_write(pcm,SWR_AUDIO_FRAMES);\n"
+        "    /* diagnostics: what the device gets (SWR_AUDIO_DUMP=file, raw float32 stereo 48 kHz) and the queue depth */\n"
+        "    { static FILE* dump; static int tried; static u64 ticks,depth_sum; static unsigned depth_max; static double rate_min=1;\n"
+        "      if(!tried){ tried=1; const char* p=getenv(\"SWR_AUDIO_DUMP\"); if(p && *p) dump=fopen(p,\"wb\"); }\n"
+        "      if(dump) fwrite(pcm,sizeof(float)*2,SWR_AUDIO_FRAMES,dump);\n"
+        "      ticks++; depth_sum+=queued; if(queued>depth_max) depth_max=queued; if(rate<rate_min) rate_min=rate;\n"
+        "      if(ticks%1000==0){ LOG(\"audio: output queue %.1f ms average, %.1f ms max, playback rate min %.4f over 5 s, %.1f ms of silence skipped\\n\",\n"
+        "                             depth_sum/1000.0/48.0,depth_max/48.0,rate_min,output_queue.skipped/48.0); depth_sum=0; depth_max=0; rate_min=1; } }"
+    )
+    assert worker_anchor in audio_c, "audio.c worker diagnostics anchor missing"
+    audio_c = audio_c.replace(
+        worker_anchor,
+        "    pm_lock(&queue_lock); swr_aq_render(&output_queue,pcm,SWR_AUDIO_FRAMES,g_opt_audio_slowdown);\n"
+        "    unsigned queued=output_queue.count; double rate=output_queue.rate;\n"
+        "    u64 underruns=output_queue.underrun_frames, waits=output_queue.producer_waits;\n"
+        "    pm_unlock(&queue_lock);\n"
+        "    if(orbitals_hud_note_audio_underruns) orbitals_hud_note_audio_underruns(underruns / SWR_AUDIO_FRAMES);\n"
+        "    host_write(pcm,SWR_AUDIO_FRAMES);\n"
+        "    /* diagnostics: what the device gets (SWR_AUDIO_DUMP=file, raw float32 stereo 48 kHz) and the queue depth */\n"
+        "    { static FILE* dump; static int tried; static u64 ticks,depth_sum; static unsigned depth_max; static double rate_min=1;\n"
+        "      if(!tried){ tried=1; const char* p=getenv(\"SWR_AUDIO_DUMP\"); if(p && *p) dump=fopen(p,\"wb\"); }\n"
+        "      if(dump) fwrite(pcm,sizeof(float)*2,SWR_AUDIO_FRAMES,dump);\n"
+        "      ticks++; depth_sum+=queued; if(queued>depth_max) depth_max=queued; if(rate<rate_min) rate_min=rate;\n"
+        "      if(ticks%1000==0){ u64 ps5_ur=orbitals_audio_ps5_underruns? orbitals_audio_ps5_underruns() : 0ull;\n"
+        "                         LOG(\"audio: output queue %.1f ms average, %.1f ms max, rate min %.4f, %.1f ms silence skipped, %llu underrun frames, %llu waits, %llu ps5_ring_ur\\n\",\n"
+        "                             depth_sum/1000.0/48.0,depth_max/48.0,rate_min,output_queue.skipped/48.0,(unsigned long long)underruns,(unsigned long long)waits,(unsigned long long)ps5_ur);\n"
+        "                         depth_sum=0; depth_max=0; rate_min=1; } }",
         1,
     )
     assert "#if defined(_WIN32)\n  plat_thread_high_priority();\n#endif" in audio_c, "audio.c prio anchor missing"
@@ -554,6 +660,32 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
         "static inline int ps5_thread_prio_(const KThread* t){\n"
         "  return ps5_wwise_entry_(t) ? 640 : ps5_nx_prio_(t ? t->prio : 44);\n"
         "}\n"
+        "static int g_ps5_wwise_promoted_n = 0;\n"
+        "static inline void ps5_maybe_promote_wwise_wait_(const KThread* t){\n"
+        "  static __thread int done_ = 0;\n"
+        "  static __thread int streak_ = 0;\n"
+        "  if(done_ || !t || t->id <= 2 || t->prio <= 42) return;\n"
+        "  if(__atomic_load_n(&g_ps5_wwise_promoted_n, __ATOMIC_RELAXED) >= 3){ done_ = 1; return; }\n"
+        "  int in_wwise = 0;\n"
+        "  u64 lr = t->cpu.x[30];\n"
+        "  if(lr >= 0x46980000ULL && lr < 0x46B80000ULL) in_wwise = 1;\n"
+        "  u64 fp = t->cpu.x[29];\n"
+        "  for(int d = 0; !in_wwise && d < 6 && fp && (fp & 7ULL) == 0 && guest_span_readable(fp, 16, 8); ++d){\n"
+        "    u64 next_fp = gr64(fp);\n"
+        "    u64 ret_lr = gr64(fp + 8);\n"
+        "    if(ret_lr >= 0x46980000ULL && ret_lr < 0x46B80000ULL){ in_wwise = 1; break; }\n"
+        "    if(next_fp <= fp || next_fp - fp > 0x100000ULL) break;\n"
+        "    fp = next_fp;\n"
+        "  }\n"
+        "  if(!in_wwise){ streak_ = 0; return; }\n"
+        "  if(++streak_ >= 8){\n"
+        "    done_ = 1;\n"
+        "    if(__atomic_fetch_add(&g_ps5_wwise_promoted_n, 1, __ATOMIC_RELAXED) < 3){\n"
+        "      (void)scePthreadSetprio(pthread_self(), 640);\n"
+        '      LOG("[ps5-prio] dynamically promoted Wwise worker tid=%llu prio=%d -> PS5 prio 640\\n", (unsigned long long)t->id, t->prio);\n'
+        "    }\n"
+        "  }\n"
+        "}\n"
         + kern_c
     )
     kern_c = kern_c.replace(
@@ -571,6 +703,15 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
         "  case 0x0D: { KThread* n=(KThread*)h_get_type((u32)x[0],KO_THREAD); if(!n){ x[0]=R_BADHANDLE; return; } n->prio=(int)(u32)x[1]; void* hp=__atomic_load_n(&n->host,__ATOMIC_ACQUIRE); if(hp) (void)scePthreadSetprio(*(pthread_t*)hp, ps5_thread_prio_(n)); x[0]=0; return; }",
         1,
     )
+    wait_cv_anchor = "static u32 svc_wait_cv(KThread* t, u64 maddr, u64 key, u32 tag, i64 timeout){\n  pm_lock(&g_klock);"
+    assert wait_cv_anchor in kern_c, "kernel.c svc_wait_cv anchor missing"
+    kern_c = kern_c.replace(
+        wait_cv_anchor,
+        "static u32 svc_wait_cv(KThread* t, u64 maddr, u64 key, u32 tag, i64 timeout){\n"
+        "  ps5_maybe_promote_wwise_wait_(t);\n"
+        "  pm_lock(&g_klock);",
+        1,
+    )
     # Keep ONLY the single Wwise guest audio thread waiting on "sysmix stream data" at PS5 prio 635
     # (below aout_clock 630, strictly above tid=81 635/present_main 655/aq_main 665/UE5 685-715) so 2P load spikes never cause audio underruns.
     wait_anchor = '    t->woken=0; t->wait_kind=1; t->wait_name= n? objs[0]->name : "sleep"; t->wait_timeout=timeout;'
@@ -585,6 +726,8 @@ def stage_runtime_sources(upstream: Path, staged_dir: Path) -> Path:
         "        (void)scePthreadSetprio(pthread_self(), 635);\n"
         '        LOG("[ps5-prio] promoted Wwise sysmix stream thread tid=%llu -> prio 635\\n", (unsigned long long)t->id);\n'
         "      }\n"
+        "    } else {\n"
+        "      ps5_maybe_promote_wwise_wait_(t);\n"
         "    }",
         1,
     )
@@ -629,20 +772,15 @@ void orbitals_ps5_sample_hot_chunks(const char *out_path, int duration_ms) {
 """
     write_if_changed(staged_dir / "kernel.c", kern_c)
 
-    # 8c) svc_core.c: publish live Switch 2 audsmx underrun counter, high-priority aout_clock,
-    # and never inject zero-filled silence holes on partial/empty smx_pull underruns (lets
-    # audio.c adaptive slowdown & 240-sample fade envelope work cleanly without crackling).
+    # 8c) svc_core.c: keep Switch 2 audsmx underrun counter in 5s logs (HUD AUD DRP is driven by real
+    # audio.c output_queue underruns), high-priority aout_clock, and never inject zero-filled silence
+    # holes on partial/empty smx_pull underruns (lets adaptive slowdown & 240-sample fade work cleanly).
     svc_c = (rt / "svc_core.c").read_text(encoding="utf-8")
-    svc_c = '#include "orbitals_hud_ps5.h"\n#include "orbitals_smx_downmix.h"\n' + svc_c
+    svc_c = '#include "orbitals_smx_downmix.h"\n' + svc_c
     smx_surround = "    if(n>=6){ l+=.70710678f*(ch[2]+ch[4])+.5f*ch[3]; rr+=.70710678f*(ch[2]+ch[5])+.5f*ch[3]; }"
     if svc_c.count(smx_surround) != 1:
         raise ValueError("expected one stereo downmix in svc_core.c")
     svc_c = svc_c.replace(smx_surround, "    if(n>2) orbitals_smx_add_surround(ch, n, &l, &rr);", 1)
-    svc_c = svc_c.replace(
-        "  if(take<frames) s->underruns++;",
-        "  if(take<frames){ s->underruns++; orbitals_hud_note_audio_underruns(s->underruns); }",
-        1,
-    )
     svc_c = svc_c.replace(
         "    memset(mix,0,sizeof mix);\n"
         "    for(SmxStream* s=g_smx;s;s=s->next){\n"

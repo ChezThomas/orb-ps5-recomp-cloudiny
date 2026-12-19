@@ -15,11 +15,39 @@ extern int32_t sceSystemServiceHideSplashScreen(void);
 extern int swr_main(int argc, char **argv);
 extern const SwrModule *swr_module(void);
 
-/* Seed writable /data/orbitals-ps5/Orbitals.ini once from /app0/Orbitals.ini when running from an all-in-one .ffpkg. */
-static void seed_ini_from_app0(void) {
+/* Resolve loose-folder data root from /app0/orbitals_data_root.txt (used when data resides on /mnt/ext1/orbitals-ps5 etc.).
+ * Writable saves/, radv-shader-cache/, logs/, and Orbitals.ini always remain in ORBITALS_PS5_DATA_ROOT (/data/orbitals-ps5). */
+static void resolve_loose_data_root(char *out, size_t cap) {
+    snprintf(out, cap, "%s", ORBITALS_PS5_DATA_ROOT);
+    FILE *rf = fopen("/app0/orbitals_data_root.txt", "r");
+    if (rf) {
+        char line[256] = {0};
+        if (fgets(line, sizeof line, rf)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r' || line[len - 1] == ' ' || line[len - 1] == '\t')) {
+                line[--len] = '\0';
+            }
+            while (len > 0 && line[len - 1] == '/') {
+                line[--len] = '\0';
+            }
+            if ((strncmp(line, "/data/", 6) == 0 || strncmp(line, "/mnt/", 5) == 0) && strstr(line, "/..") == NULL) {
+                snprintf(out, cap, "%s", line);
+            }
+        }
+        fclose(rf);
+    } else if (access("/mnt/ext1/orbitals-ps5/Orbitals_data/exefs/main.npdm", R_OK) == 0) {
+        snprintf(out, cap, "%s", "/mnt/ext1/orbitals-ps5");
+    }
+}
+
+/* Seed writable /data/orbitals-ps5/Orbitals.ini once from /app0/Orbitals.ini or loose data root. */
+static void seed_ini_from_app0(const char *loose_root) {
     const char *dst_path = ORBITALS_PS5_DATA_ROOT "/Orbitals.ini";
-    const char *src_path = "/app0/Orbitals.ini";
-    if (access(dst_path, R_OK) == 0 || access(src_path, R_OK) != 0) return;
+    if (access(dst_path, R_OK) == 0) return;
+    char loose_ini[320];
+    snprintf(loose_ini, sizeof loose_ini, "%s/Orbitals.ini", loose_root);
+    const char *src_path = (access("/app0/Orbitals.ini", R_OK) == 0) ? "/app0/Orbitals.ini" : loose_ini;
+    if (access(src_path, R_OK) != 0) return;
     FILE *src = fopen(src_path, "rb");
     if (!src) return;
     FILE *dst = fopen(dst_path, "wb");
@@ -98,18 +126,37 @@ int main(int argc, char **argv) {
      * read game assets & pre-translated shader pack directly from /app0 when bundled,
      * allowing a writable /data shader pack or pipeline seed to override /app0 for fast hot-swaps,
      * while keeping saves/, radv-shader-cache/, Orbitals.ini, and logs/ writable in /data/orbitals-ps5. */
-    seed_ini_from_app0();
+    char loose_root[256] = {0};
+    resolve_loose_data_root(loose_root, sizeof loose_root);
+    seed_ini_from_app0(loose_root);
+
+    char loose_game[320], loose_cache_dir[320], loose_pack[360], loose_seed[360];
+    snprintf(loose_game, sizeof loose_game, "%s/Orbitals_data", loose_root);
+    snprintf(loose_cache_dir, sizeof loose_cache_dir, "%s/Orbitals_nvn/cache", loose_root);
+    snprintf(loose_pack, sizeof loose_pack, "%s/Orbitals_nvn/cache/orbitals_shaders.pack", loose_root);
+    snprintf(loose_seed, sizeof loose_seed, "%s/Orbitals_nvn/pipeline_seed.tsv", loose_root);
+
     if (access("/app0/Orbitals_data/exefs/main.npdm", R_OK) == 0) {
         setenv("ORBITALS_PS5_GAME_DATA_DIR", "/app0/Orbitals_data", 0);
+    } else {
+        char loose_npdm[360];
+        snprintf(loose_npdm, sizeof loose_npdm, "%s/exefs/main.npdm", loose_game);
+        if (access(loose_npdm, R_OK) == 0) {
+            setenv("ORBITALS_PS5_GAME_DATA_DIR", loose_game, 0);
+        }
     }
-    if (access(ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/cache/orbitals_shaders.pack", R_OK) == 0) {
+    if (access(loose_pack, R_OK) == 0) {
+        setenv("NXRT_SHADER_CACHE", loose_cache_dir, 0);
+    } else if (access(ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/cache/orbitals_shaders.pack", R_OK) == 0) {
         setenv("NXRT_SHADER_CACHE", ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/cache", 0);
     } else if (access("/app0/Orbitals_nvn/cache/orbitals_shaders.pack", R_OK) == 0) {
         setenv("NXRT_SHADER_CACHE", "/app0/Orbitals_nvn/cache", 0);
     } else {
         setenv("NXRT_SHADER_CACHE", ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/cache", 0);
     }
-    if (access(ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/pipeline_seed.tsv", R_OK) == 0) {
+    if (access(loose_seed, R_OK) == 0) {
+        setenv("NXRT_VK_PIPELINE_SEED", loose_seed, 0);
+    } else if (access(ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/pipeline_seed.tsv", R_OK) == 0) {
         setenv("NXRT_VK_PIPELINE_SEED", ORBITALS_PS5_DATA_ROOT "/Orbitals_nvn/pipeline_seed.tsv", 0);
     } else if (access("/app0/Orbitals_nvn/pipeline_seed.tsv", R_OK) == 0) {
         setenv("NXRT_VK_PIPELINE_SEED", "/app0/Orbitals_nvn/pipeline_seed.tsv", 0);

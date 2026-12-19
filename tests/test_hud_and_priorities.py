@@ -67,10 +67,15 @@ def test_smx_audio_no_zero_hole_and_nvn_o3_hot_cool(tmp_path) -> None:
     assert 'int g_opt_audio_slowdown=0;' in build_rt
     assert 'q->primed=0; q->waiting=0;' in build_rt
     assert 'q->reserve=4800; q->prime=720;' in build_rt
+    assert 'output_queue.reserve= on? 1920 : 4800; output_queue.prime= on? 720 : 2400;' in build_rt
+    assert 'SWR_AQ_CATCH_UP 0.05' in build_rt
     assert 'q->count>=q->prime || q->waiting>=2400u' in build_rt
     assert 'q->count < low_water' in build_rt
+    assert 'low_water < 800u && q->reserve >= 800u' in build_rt
     assert '0.992' in build_rt
-    assert "if(target>1.015) target=1.015; if(target<.78) target=.78;" in build_rt
+    assert "if(target>1.0 + SWR_AQ_CATCH_UP) target=1.0 + SWR_AQ_CATCH_UP; if(target<.78) target=.78;" in build_rt
+    assert 'ps5_maybe_promote_wwise_wait_' in build_rt
+    assert 'orbitals_hud_note_audio_underruns(underruns / SWR_AUDIO_FRAMES);' in build_rt
     # Starvation-free PS5 5-tier priority hierarchy (Wwise 635/640, Render/prio42 680, Main/prio43 690, workers 700, bg 735)
     assert "ps5_nx_prio_(int p)" in build_rt
     assert "ps5_wwise_entry_" in build_rt
@@ -91,9 +96,10 @@ def test_smx_audio_no_zero_hole_and_nvn_o3_hot_cool(tmp_path) -> None:
     assert read.index("pm_unlock(&g_romlock)") < read.index("romfs_read_exact(") < read.index("pm_lock(&g_romlock)")
     header = (ROOT / "ps5/orbitals_romfs_read.h").read_text(encoding="utf-8")
     assert "pread(fd, dst, chunk, (off_t)offset)" in header
-    # Pre-primed PS5 audio ring with click-free decay
+    # Pre-primed PS5 audio ring with click-free decay (1 grain = 256 frames = 5.3ms)
     aud_c = (ROOT / "ps5" / "orbitals_audio_ps5.c").read_text(encoding="utf-8")
-    assert "ORB_AUDIO_PRIME_FRAMES = 512u" in aud_c
+    assert "ORB_AUDIO_PRIME_FRAMES = 256u" in aud_c
+    assert "orbitals_audio_ps5_underruns" in aud_c
     # FrameGen hitch guard (no blocking sleep in present_fg_second)
     assert "fg_last_p1_ns" in build_nvn
     assert "present_fg_second()" in build_nvn

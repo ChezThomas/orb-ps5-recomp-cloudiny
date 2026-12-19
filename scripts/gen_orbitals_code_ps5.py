@@ -538,6 +538,14 @@ def stage_ps5_module_c(build_dir: Path, game_data: Path) -> tuple[Path, Path]:
                 cbase = m.group(2)
                 out_lines.append(f""" if(!ENT_ADDR){{
    FILE *ef=fopen("/app0/Orbitals_data/ent_table.bin", "rb");
+   if(!ef){{
+     const char *gd=getenv("ORBITALS_PS5_GAME_DATA_DIR");
+     if(gd && gd[0]){{
+       char ep[512];
+       snprintf(ep, sizeof(ep), "%s/ent_table.bin", gd);
+       ef=fopen(ep, "rb");
+     }}
+   }}
    if(!ef) ef=fopen("{PS5_ENT_TABLE_RUNTIME_PATH}", "rb");
    u32 hdr[2], block[1024];
    int ok=ef && fread(hdr, sizeof(*hdr), 2, ef)==2 && hdr[0]==0x{ENT_TABLE_MAGIC:08X}u && hdr[1]=={cnt}u;

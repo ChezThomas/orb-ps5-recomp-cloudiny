@@ -60,3 +60,59 @@ int main(void) {
     peak, error = map(float, result.stdout.split())
     assert peak <= 0.250001
     assert error < 1e-6
+
+
+def test_backlog_catchup_and_low_latency_slowdown_cushion(tmp_path):
+    """Upstream v0.1.7.4 5% backlog drain + real 16.7ms low_water cushion even under reserve=1920."""
+    cc = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+    if cc is None:
+        pytest.skip("host C compiler required")
+
+    staged = stage_runtime_sources(DEFAULT_UPSTREAM, tmp_path / "staged")
+    source = tmp_path / "backlog_and_lowwater.c"
+    source.write_text(r"""
+#include <assert.h>
+#include <stdio.h>
+#include "audio_queue.h"
+
+int main(void) {
+    float block[240 * 2], out[240 * 2];
+    for (unsigned i = 0; i < 480; ++i) block[i] = 0.25f;
+
+    /* 1) Upstream v0.1.7.4: backlog > 3*reserve drains up to +5% without touching steady rate. */
+    SwrAudioQueue q;
+    assert(swr_aq_init(&q, 48000));
+    q.reserve = 1920;
+    q.prime = 720;
+    for (int i = 0; i < 190; ++i) assert(swr_aq_push(&q, block, 240) == 240);
+    double fastest = 0.0;
+    for (int tick = 0; tick < 8000; ++tick) {
+        assert(swr_aq_push(&q, block, 240) == 240);
+        swr_aq_render(&q, out, 240, 0);
+        if (q.rate > fastest) fastest = q.rate;
+    }
+    assert(q.count <= 3 * 1920 + 240 && fastest <= 1.0501 && fastest > 1.02 && q.underrun_frames == 0);
+    for (int tick = 0; tick < 400; ++tick) {
+        assert(swr_aq_push(&q, block, 240) == 240);
+        swr_aq_render(&q, out, 240, 0);
+    }
+    assert(q.rate <= 1.0001 && q.rate >= 0.99);
+    swr_aq_free(&q);
+
+    /* 2) Under low_latency reserve=1920, falling to 480 frames (10ms) engages <0.95 slowdown cushion. */
+    assert(swr_aq_init(&q, 48000));
+    q.reserve = 1920;
+    q.prime = 720;
+    assert(swr_aq_push(&q, block, 240) == 240);
+    assert(swr_aq_push(&q, block, 240) == 240);
+    q.primed = 1;
+    q.rate = 0.992;
+    swr_aq_render(&q, out, 240, 0);
+    assert(q.rate < 0.96);
+    swr_aq_free(&q);
+    return 0;
+}
+""", encoding="utf-8")
+    exe = tmp_path / "backlog_and_lowwater"
+    subprocess.run([cc, "-std=c11", "-I", str(staged), str(source), "-lm", "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)

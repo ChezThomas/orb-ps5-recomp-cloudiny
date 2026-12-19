@@ -38,7 +38,14 @@ headers and will be rejected. Do not remove the hash checks to force compatibili
 
 ## Build
 
-In the desktop Builder, select **Native PlayStation UI (experimental)** before
+PS5RecompHub drives the headless AppImage, which excludes `builder/gui.py`.
+The WSL entry point accepts the JSON boolean `"native_playstation_ui": true`
+for full builds. It defaults to false. Install the external CLI tools
+`retoc` and `repak` in the build environment before enabling it.
+Fast Update (`--eboot-only`) skips UI preparation even when enabled, leaving
+`romfs.bin` and existing UI archives untouched by the overlay step.
+
+In the standalone desktop Builder, select **Native PlayStation UI (experimental)** before
 starting the build. The option is independent of the existing button-accept preset.
 
 For an existing CLI build, add `--native-playstation-ui`, for example:

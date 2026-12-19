@@ -385,7 +385,7 @@ def run_full_build(
         upstream_root=upstream_root,
         log_cb=lambda m: emit(8, m),
     )
-    if native_playstation_ui:
+    if native_playstation_ui and not eboot_only:
         from builder.native_playstation_ui import prepare_game
         resolved_game = prepare_game(
             resolved_game, work_root / "native_ui", log=lambda m: emit(10, m)

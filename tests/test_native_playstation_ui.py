@@ -132,7 +132,8 @@ def test_external_tool_failure_does_not_publish_partial_patch(tmp_path, monkeypa
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_builder_option_passes_selected_game_to_packager(tmp_path, monkeypatch, enabled):
+@pytest.mark.parametrize("fast", [False, True])
+def test_builder_option_passes_selected_game_to_packager(tmp_path, monkeypatch, enabled, fast):
     from builder import cli
     source, prepared = tmp_path / "source", tmp_path / "prepared"
     monkeypatch.setattr(cli, "_is_valid_sdk", lambda p: True)
@@ -146,10 +147,11 @@ def test_builder_option_passes_selected_game_to_packager(tmp_path, monkeypatch, 
     monkeypatch.setattr(cli, "build_ffpkg", lambda *a, **k: packages.append(k["game_dir"]))
     result = cli.run_full_build(sdk_dir=tmp_path / "sdk", game_dir=source,
                                 title_dir=tmp_path / "title", pack_ffpkg=True,
-                                native_playstation_ui=enabled)
-    assert calls == ([source] if enabled else [])
-    assert result == (prepared if enabled else source)
-    assert packages == [result]
+                                native_playstation_ui=enabled, eboot_only=fast)
+    prepare = enabled and not fast
+    assert calls == ([source] if prepare else [])
+    assert result == (prepared if prepare else source)
+    assert packages == ([] if fast else [result])
     assert cli.build_parser().parse_args([]).native_playstation_ui is False
 
 
@@ -220,3 +222,34 @@ def test_ps_legend_inset_and_colour():
     image = Image.frombytes("RGBA",(128,128),rgba,"raw","BGRA")
     assert image.getbbox() == (12,12,116,116)
     assert image.getpixel((64,64)) == (225,130,80,255)
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({}, False),
+    ({"native_playstation_ui": False}, False),
+    ({"native_playstation_ui": True}, True),
+])
+def test_headless_ui_option(tmp_path, monkeypatch, options, expected):
+    import os
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from builder import wsl_entry as entry
+
+    monkeypatch.setattr(entry.os, "environ", os.environ.copy())
+    monkeypatch.setattr(entry.platform, "release", lambda: "WSL2")
+    monkeypatch.setattr(entry.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(entry, "_verify_wsl_image_marker", lambda: None)
+    monkeypatch.setattr(entry.shutil, "which", lambda name: name)
+    monkeypatch.setitem(sys.modules, "compression", SimpleNamespace(zstd=None))
+    monkeypatch.setitem(sys.modules, "scripts.build_nvn_ps5", SimpleNamespace(
+        verify_vulkan_headers=lambda *args: tmp_path))
+    monkeypatch.setattr(entry, "verify_ps5_sdk", lambda sdk: None)
+    monkeypatch.setattr(entry, "subprocess", SimpleNamespace(
+        check_output=lambda *a, **k: "Microsoft.NETCore.App 10.0.0",
+        run=Mock(), DEVNULL=subprocess.DEVNULL))
+    monkeypatch.setattr(entry, "convert", lambda direction, path: str(path))
+    build = Mock(return_value=tmp_path)
+    monkeypatch.setattr(entry.cli, "run_full_build", build)
+    entry.dispatch("build", dict(options, sdk_dir=tmp_path, title_dir=tmp_path))
+    assert build.call_args.kwargs["native_playstation_ui"] is expected

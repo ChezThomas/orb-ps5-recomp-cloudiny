@@ -2,7 +2,7 @@
 
 Experimental opt-in [Native PlayStation UI](docs/native-playstation-ui.md) builds
 a controller/menu overlay locally from your own dump. It is disabled by default;
-PS5 visual validation and settings callout-line alignment remain pending.
+full builds require external retoc and repak tools. Fast Update skips the overlay.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Target: PlayStation 5 (RADV NAVI21)](https://img.shields.io/badge/Target-PS5%20Fat%2FSlim%20(RADV%20NAVI21)-00439C.svg)](docs/ps5_vk_caps.json)

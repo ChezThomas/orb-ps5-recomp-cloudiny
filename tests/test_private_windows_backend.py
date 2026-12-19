@@ -165,6 +165,89 @@ def test_cap_jobs_for_memory_missing_file_keeps_requested(tmp_path):
     assert reported_gib is None
 
 
+@pytest.mark.parametrize('total_gib,avail_mib,requested,expected', [
+    (9.7, 7168, 6, 6),   # 9.7 GiB WSL2 VM after codegen exits: (7168-1024)//512 = 12 -> 6
+    (9.7, 3072, 8, 4),   # tight MemAvailable: (3072-1024)//512 = 4
+    (16.0, 2048, 8, 2),  # starved host despite high MemTotal: (2048-1024)//512 = 2
+    (16.0, 1024, 8, 1),  # minimal floor of 1
+])
+def test_cap_jobs_for_memory_prefers_mem_available(tmp_path, total_gib, avail_mib, requested, expected):
+    from scripts.gen_orbitals_code_ps5 import _cap_jobs_for_memory
+
+    meminfo = tmp_path / 'meminfo'
+    meminfo.write_text(
+        f'MemTotal:       {int(total_gib * 1024 * 1024)} kB\n'
+        f'MemAvailable:   {avail_mib * 1024} kB\n',
+        encoding='ascii',
+    )
+    eff, reported_gib = _cap_jobs_for_memory(requested, meminfo)
+    assert eff == expected
+    assert reported_gib == pytest.approx(avail_mib / 1024.0, abs=0.05)
+
+
+def test_order_sources_largest_first(tmp_path):
+    from scripts.gen_orbitals_code_ps5 import _order_sources_largest_first
+
+    small = tmp_path / 'code_001.c'
+    big = tmp_path / 'code_002.c'
+    med = tmp_path / 'code_003.c'
+    small.write_bytes(b'a' * 10)
+    med.write_bytes(b'b' * 500)
+    big.write_bytes(b'c' * 2000)
+    assert _order_sources_largest_first([small, med, big]) == [big, med, small]
+
+
+def test_gen_orbitals_phase_split_avoids_shared_process(tmp_path, monkeypatch):
+    from scripts import gen_orbitals_code_ps5 as genc
+
+    gen_dir = tmp_path / 'gen'
+    build_dir = gen_dir / 'Orbitals_build'
+    build_dir.mkdir(parents=True)
+    (build_dir / 'module.c').write_text('/* stub */\n', encoding='utf-8')
+
+    calls = []
+    monkeypatch.setattr(genc, 'generate_c', lambda *a, **kw: calls.append('generate_c') or build_dir)
+    monkeypatch.setattr(genc, 'compile_code_archive', lambda *a, **kw: calls.append('compile') or (tmp_path / 'a.a'))
+    monkeypatch.setattr(genc.subprocess, 'run', lambda cmd, check=False: calls.append(list(cmd)))
+
+    base = ['--gen-dir', str(gen_dir), '--obj-dir', str(tmp_path / 'obj'), '--game-data', str(tmp_path / 'gd'), '--sdk', str(tmp_path / 'sdk')]
+    assert genc.main([*base, '--phase', 'generate']) == 0
+    assert calls == ['generate_c']
+
+    calls.clear()
+    assert genc.main([*base, '--phase', 'compile']) == 0
+    assert calls == ['compile']
+
+    calls.clear()
+    assert genc.main([*base, '--phase', 'all']) == 0
+    assert isinstance(calls[0], list) and '--phase' in calls[0] and 'generate' in calls[0]
+    assert calls[1] == 'compile'
+
+
+def test_cli_runs_codegen_and_compile_in_separate_subprocesses(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from builder import cli
+
+    game = tmp_path / 'game'
+    (game / 'exefs').mkdir(parents=True)
+    (game / 'romfs').mkdir(parents=True)
+    sdk = tmp_path / 'sdk'
+    sdk.mkdir()
+    monkeypatch.setattr(cli, '_is_valid_sdk', lambda _p: True)
+    monkeypatch.setattr(cli, '_linux_sdk_on_other_host', lambda _p: False)
+    monkeypatch.setattr(cli, '_is_valid_upstream', lambda _p: True)
+    monkeypatch.setattr(cli, 'resolve_game_source', lambda src, **_kw: game)
+
+    cmds = []
+    monkeypatch.setattr(cli.subprocess, 'run', lambda cmd, **kw: cmds.append(list(cmd)) or SimpleNamespace(returncode=0))
+
+    cli.run_full_build(sdk_dir=sdk, game_input=game, title_dir=tmp_path / 'out' / 'PPSA99201', pack_ffpkg=False, eboot_only=True)
+    gen_cmds = [c for c in cmds if 'gen_orbitals_code_ps5.py' in ' '.join(c)]
+    assert len(gen_cmds) == 2
+    assert gen_cmds[0][-2:] == ['--phase', 'generate']
+    assert gen_cmds[1][-2:] == ['--phase', 'compile']
+
+
 def test_wsl_entry_accepts_universal_hub_marker(tmp_path, monkeypatch):
     import builder.wsl_entry as we
 

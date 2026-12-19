@@ -388,27 +388,29 @@ def run_full_build(
 
     emit(15, "[2/7] Recompiling AArch64 -> C & cross-compiling (-Os + AOT auto-discovery)...")
     try:
-        subprocess.run(
-            [
-                sys.executable,
-                str(PROJECT_ROOT / "scripts" / "gen_orbitals_code_ps5.py"),
-                "--upstream",
-                str(upstream_root),
-                "--game-data",
-                str(resolved_game),
-                "--gen-dir",
-                str(work_root / "game_gen_ps5"),
-                "--obj-dir",
-                str(work_root / "game_obj_ps5"),
-                "--sdk",
-                str(sdk_dir),
-                "-O",
-                "s",
-                "--jobs",
-                str(jobs),
-            ],
-            check=True,
-        )
+        # Rule 12c: run C generation and clang compilation as separate subprocesses so the OS
+        # reclaims 100% of the Python lifter's RAM before spawning parallel clang workers.
+        codegen_base = [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "gen_orbitals_code_ps5.py"),
+            "--upstream",
+            str(upstream_root),
+            "--game-data",
+            str(resolved_game),
+            "--gen-dir",
+            str(work_root / "game_gen_ps5"),
+            "--obj-dir",
+            str(work_root / "game_obj_ps5"),
+            "--sdk",
+            str(sdk_dir),
+            "-O",
+            "s",
+            "--jobs",
+            str(jobs),
+        ]
+        subprocess.run([*codegen_base, "--phase", "generate"], check=True)
+        emit(28, "[2/7] Cross-compiling generated C chunks (fresh low-RAM process)...")
+        subprocess.run([*codegen_base, "--phase", "compile"], check=True)
     except subprocess.CalledProcessError as exc:
         if exc.returncode in (-9, 137):
             raise RuntimeError(

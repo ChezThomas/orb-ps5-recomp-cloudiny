@@ -21,7 +21,7 @@ def test_port_config_matches_headless_contract():
     cfg_path = PROJECT_ROOT / "port_config.json"
     assert cfg_path.is_file()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    assert cfg["version"] == builder.__version__ == "0.3.0"
+    assert cfg["version"] == builder.__version__ == "0.3.1"
     assert cfg["slug"] == "orbitals"
     assert cfg["title_id"] == "PPSA99201"
     assert cfg["data_slug"] == "orbitals-ps5"

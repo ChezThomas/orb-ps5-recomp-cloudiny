@@ -215,6 +215,10 @@ def _generate_c(
         else:
             print(f"[gen] Reusing {len(found)} discovered function entries from {cache_path}")
         combined_hints.update(found)
+        del mods
+        if "prog" in locals():
+            del prog
+        gc.collect()
 
     if combined_hints:
         merged_path = gen_dir / "Orbitals.hints"
@@ -242,6 +246,7 @@ def _generate_c(
         switchrecomp.main()
     finally:
         sys.argv = old_argv
+    gc.collect()
 
     marker.write_text(
         json.dumps(
@@ -600,20 +605,38 @@ def stage_ps5_module_c(build_dir: Path, game_data: Path) -> tuple[Path, Path]:
 def _cap_jobs_for_memory(
     requested_jobs: int,
     meminfo_path: Path = Path("/proc/meminfo"),
+    *,
+    per_worker_mib: float = 512.0,
+    reserve_mib: float = 1024.0,
 ) -> tuple[int, float | None]:
-    """Limit parallel Clang jobs on low-RAM hosts (e.g. default 8 GiB WSL2 VMs) to prevent SIGKILL OOM."""
+    """Limit parallel Clang jobs using live MemAvailable (~512 MiB per -Os worker + headroom).
+
+    Falls back to conservative MemTotal sizing when MemAvailable is absent.
+    """
     requested = max(1, int(requested_jobs))
     try:
         text = meminfo_path.read_text(encoding="ascii", errors="ignore")
     except OSError:
         return requested, None
-    m = re.search(r"^MemTotal:\s+(\d+)\s+kB", text, re.MULTILINE)
-    if not m:
+    m_avail = re.search(r"^MemAvailable:\s+(\d+)\s+kB", text, re.MULTILINE)
+    if m_avail:
+        avail_mib = int(m_avail.group(1)) / 1024.0
+        mem_gib = avail_mib / 1024.0
+        usable_mib = max(0.0, avail_mib - reserve_mib)
+        safe_max = max(1, int(usable_mib // max(64.0, per_worker_mib)))
+        return min(requested, safe_max), mem_gib
+    m_total = re.search(r"^MemTotal:\s+(\d+)\s+kB", text, re.MULTILINE)
+    if not m_total:
         return requested, None
-    mem_gib = int(m.group(1)) / (1024.0 * 1024.0)
-    # Each -O2/-O3 AVX2 Clang worker peaks at ~1.5-2.5 GiB on large UE5 chunks.
+    mem_gib = int(m_total.group(1)) / (1024.0 * 1024.0)
+    # Fallback when MemAvailable isn't reported: reserve conservatively against peak RSS.
     safe_max = max(1, int(mem_gib // 2.5))
     return min(requested, safe_max), mem_gib
+
+
+def _order_sources_largest_first(srcs: list[Path]) -> list[Path]:
+    """Schedule largest C chunks first (LPT) to avoid a single-core long tail at compile end."""
+    return sorted(srcs, key=lambda p: (p.stat().st_size if p.is_file() else 0, p.name), reverse=True)
 
 
 def compile_code_archive(
@@ -734,11 +757,12 @@ def compile_code_archive(
             (obj_dir / (Path(cname).stem + ".o")).unlink(missing_ok=True)
         hot_cpu_sig_file.write_text(hot_cpu_sig + "\n", encoding="utf-8")
 
-    srcs = sorted(build_dir.glob("code_*.c"))
+    srcs = list(build_dir.glob("code_*.c"))
     srcs.append(mod_ps5)
     mod_id = build_dir / "module_identity.c"
     if mod_id.is_file():
         srcs.append(mod_id)
+    srcs = _order_sources_largest_first(srcs)
 
     t0 = time.time()
     total = len(srcs)
@@ -770,7 +794,12 @@ def compile_code_archive(
     if eff_jobs < jobs and mem_gib is not None:
         print(
             f"[cc] Limiting parallel clang jobs from {jobs} -> {eff_jobs} "
-            f"for {mem_gib:.1f} GiB RAM (avoids WSL2/Linux OOM)",
+            f"for {mem_gib:.1f} GiB available RAM (avoids WSL2/Linux OOM)",
+            flush=True,
+        )
+    elif mem_gib is not None:
+        print(
+            f"[cc] Sized parallel clang jobs={eff_jobs} from {mem_gib:.1f} GiB available RAM",
             flush=True,
         )
     jobs = eff_jobs
@@ -825,23 +854,66 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hot-chunks", type=Path, default=PROJECT_ROOT / "ps5" / "hot_chunks.txt")
     ap.add_argument("--hints", type=Path, default=PROJECT_ROOT / "ps5" / "Orbitals.hints")
     ap.add_argument("--no-discover", action="store_true", help="Disable automatic PACIASP/BTI/gap AOT function discovery")
+    ap.add_argument(
+        "--phase",
+        choices=("all", "generate", "compile"),
+        default="all",
+        help="Run only C generation, only PS5 cross-compilation, or both in separate subprocesses (Rule 12c).",
+    )
     args = ap.parse_args(argv)
 
-    build_dir = generate_c(
-        args.upstream.resolve(),
-        args.game_data.resolve(),
-        args.gen_dir.resolve(),
-        hints_file=args.hints,
-        discover=not args.no_discover,
-    )
-    gc.collect()
+    upstream = args.upstream.resolve()
+    game_data = args.game_data.resolve()
+    gen_dir = args.gen_dir.resolve()
+    obj_dir = args.obj_dir.resolve()
+    sdk = args.sdk.resolve()
+
+    if args.phase == "generate":
+        generate_c(
+            upstream,
+            game_data,
+            gen_dir,
+            hints_file=args.hints,
+            discover=not args.no_discover,
+        )
+        return 0
+
+    if args.phase == "all":
+        # Run codegen in a dedicated subprocess so the OS reclaims 100% of Python lifter RSS before clang starts.
+        gen_cmd = [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--upstream",
+            str(upstream),
+            "--game-data",
+            str(game_data),
+            "--gen-dir",
+            str(gen_dir),
+            "--obj-dir",
+            str(obj_dir),
+            "--sdk",
+            str(sdk),
+            "--hints",
+            str(args.hints),
+            "--phase",
+            "generate",
+        ]
+        if args.no_discover:
+            gen_cmd.append("--no-discover")
+        subprocess.run(gen_cmd, check=True)
+
+    build_dir = gen_dir / "Orbitals_build"
+    if not (build_dir / "module.c").is_file():
+        raise FileNotFoundError(
+            f"Missing generated C module at {build_dir / 'module.c'}; run with --phase generate first."
+        )
     compile_code_archive(
-        args.upstream.resolve(),
+        upstream,
         build_dir,
-        args.gen_dir.resolve(),
-        args.game_data.resolve(),
-        args.obj_dir.resolve(),
-        args.sdk.resolve(),
+        gen_dir,
+        game_data,
+        obj_dir,
+        sdk,
         args.opt,
         args.jobs,
         hot_chunks_file=args.hot_chunks,

@@ -92,7 +92,7 @@ Download the Builder for your platform from **[GitHub Releases](https://github.c
 | Computer | Steps |
 |---|---|
 | **Windows 10 / 11 (x64)** | Use the universal offline hub **[`Cloudiny/ps5-recomp-windows`](https://github.com/Cloudiny/ps5-recomp-windows)** (`PS5RecompHub`). Install it once (includes the shared `PS5RecompHub-v2` WSL2 distro + `ps5-kit-v1` + embedded Python/PyQt6), select **`PPSA99201` — Orbitals**, and click **Launch →**. It automatically downloads and SHA-256-verifies this repository's headless `.AppImage` (`v0.3.0+`) and drives builds directly from the unified `PS5RecompHub` console UI. |
-| **Linux x86-64** | Download `PS5OrbitalsBuilder-v0.3.0-linux-x64.AppImage` directly from **[GitHub Releases](https://github.com/Cloudiny/orb-ps5-recomp/releases)** (or launch it via `PS5RecompHub`). Run `chmod +x PS5OrbitalsBuilder-v0.3.0-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.3.0-linux-x64.AppImage --check` or use `--build`. *(Starting in `v0.3.0`, the AppImage is headless CLI/WSL-first without an embedded PyQt6 GUI; `PS5RecompHub` provides the desktop UI.)* |
+| **Linux x86-64** | Download `PS5OrbitalsBuilder-v0.3.1-linux-x64.AppImage` directly from **[GitHub Releases](https://github.com/Cloudiny/orb-ps5-recomp/releases)** (or launch it via `PS5RecompHub`). Run `chmod +x PS5OrbitalsBuilder-v0.3.1-linux-x64.AppImage`, then `./PS5OrbitalsBuilder-v0.3.1-linux-x64.AppImage --check` or use `--build`. *(Starting in `v0.3.0`, the AppImage is headless CLI/WSL-first without an embedded PyQt6 GUI; `PS5RecompHub` provides the desktop UI.)* |
 | **Apple Silicon Mac (macOS 14.4+)** | Build from source via `python3 scripts/make_macos_release.py`, move **PS5 Orbitals Builder.app** to Applications, and double-click it. The macOS app is ad-hoc signed, so Gatekeeper may require allowing it locally. |
 
 *(Per-game Windows builder ZIPs are deprecated in favor of the single shared **[`Cloudiny/ps5-recomp-windows`](https://github.com/Cloudiny/ps5-recomp-windows)** hub so every `.AppImage` release automatically works on both Linux and Windows 10/11.)*
@@ -167,7 +167,7 @@ Choose whichever method matches how you run the Builder:
 - **Desktop Builder GUI (easiest):** Open **1. Build & Shaders** → **PS5 homebrew SDK folder** → click **Browse** → select `~/ps5-kit` (the folder containing `kit/` and `tools/`). The Builder remembers this path automatically.
 - **Linux AppImage via environment variable:**
   ```bash
-  ORBITALS_PS5_SDK_SRC=~/ps5-kit ./PS5OrbitalsBuilder-v0.3.0-linux-x64.AppImage --check
+  ORBITALS_PS5_SDK_SRC=~/ps5-kit ./PS5OrbitalsBuilder-v0.3.1-linux-x64.AppImage --check
   ```
 - **From a Git source checkout (symlink + full verification):**
   ```bash
@@ -246,7 +246,7 @@ pipeline is currently tested on Linux x86-64.
 
 ```bash
 # Check environment readiness
-./out/PS5OrbitalsBuilder-v0.3.0-linux-x64.AppImage --check --lang en
+./out/PS5OrbitalsBuilder-v0.3.1-linux-x64.AppImage --check --lang en
 
 # Full build from scratch + offline shader pre-translation + .ffpkg packaging
 python3 -m builder.cli --build \

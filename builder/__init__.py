@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__version__ = "0.2.9"
+__version__ = "0.3.0"
 PORT_SLUG = "orbitals"
 DATA_SLUG = "orbitals-ps5"
 ENV_PREFIX = "ORBITALS"

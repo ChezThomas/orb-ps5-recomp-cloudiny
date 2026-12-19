@@ -1,4 +1,4 @@
-"""Tests for v0.2.9 headless PORT_CONTRACT compliance, loose data staging, and wsl_entry."""
+"""Tests for v0.3.0 headless PORT_CONTRACT compliance, loose data staging, and wsl_entry."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,7 @@ def test_port_config_matches_headless_contract():
     cfg_path = PROJECT_ROOT / "port_config.json"
     assert cfg_path.is_file()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    assert cfg["version"] == builder.__version__ == "0.2.9"
+    assert cfg["version"] == builder.__version__ == "0.3.0"
     assert cfg["slug"] == "orbitals"
     assert cfg["title_id"] == "PPSA99201"
     assert cfg["data_slug"] == "orbitals-ps5"
